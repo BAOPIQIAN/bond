@@ -919,6 +919,52 @@ let syncTimer = null;
 let syncDebounce = null;
 let lastPushed = "";
 
+/* ---------- 本机角色：管理端 / 打卡端 ---------- */
+const ROLE_KEY = "bond-role";
+let role = (() => {
+  try { return localStorage.getItem(ROLE_KEY) === "partner" ? "partner" : "owner"; }
+  catch(e){ return "owner"; }
+})();
+function isPartner(){ return role === "partner"; }
+function setRole(r){
+  role = r === "partner" ? "partner" : "owner";
+  try{ localStorage.setItem(ROLE_KEY, role); }catch(e){}
+}
+
+/* 邀请链接：带上房间号、地址、密钥，对方点开就自动连上 */
+function inviteLink(r){
+  const q = new URLSearchParams({
+    m: syncCfg.mode,
+    u: syncCfg.url,
+    k: syncCfg.key,
+    r: syncCfg.room,
+    role: r
+  });
+  return location.origin + location.pathname + "?" + q.toString();
+}
+
+function applyInvite(){
+  if(typeof location === "undefined") return false;
+  let q;
+  try{ q = new URLSearchParams(location.search); }catch(e){ return false; }
+  const room = (q.get("r") || "").trim().toLowerCase().replace(/[^a-z0-9_-]/g, "");
+  if(!room) return false;
+
+  syncCfg.room = room;
+  if(q.get("u")) syncCfg.url = q.get("u");
+  if(q.get("k")) syncCfg.key = q.get("k");
+  if(q.get("m") === "custom" || q.get("m") === "supabase") syncCfg.mode = q.get("m");
+  saveSyncCfg();
+
+  // 已经有自己记录的手机，不因为点了个链接就变成打卡端
+  const wantRole = q.get("role") === "owner" ? "owner" : "partner";
+  const hasData = Object.keys(state.logs || {}).length > 0;
+  if(wantRole === "owner" || !hasData) setRole(wantRole);
+
+  try{ history.replaceState(null, "", location.pathname); }catch(e){}
+  return true;
+}
+
 function newRoomCode(){
   const abc = "abcdefghjkmnpqrstuvwxyz23456789";
   let s = "";
@@ -1034,6 +1080,7 @@ function startSyncLoop(){
 const C = 2 * Math.PI * 52;
 
 function render(){
+  if(isPartner() && tab === "settings") tab = "today";
   const y = window.scrollY;
   const view = $("#view");
   let html = "";
@@ -1043,7 +1090,13 @@ function render(){
   else if(tab === "punish") html = awardHTML();
   else html = settingsHTML();
   view.innerHTML = html;
-  document.querySelectorAll(".tab").forEach(b => b.classList.toggle("on", b.dataset.tab === tab));
+  document.querySelectorAll(".tab").forEach(b => {
+    const hide = isPartner() && b.dataset.tab === "settings";
+    b.style.display = hide ? "none" : "";
+    b.classList.toggle("on", b.dataset.tab === tab);
+  });
+  const bar = document.getElementById("tabbar");
+  if(bar) bar.style.gridTemplateColumns = isPartner() ? "repeat(4,1fr)" : "repeat(5,1fr)";
   window.scrollTo(0, y);
 }
 
@@ -1132,7 +1185,7 @@ function todayHTML(){
     <h2>今日任务</h2>
     <div class="links">
       <button class="link" data-act="copy">复制小结</button>
-      <button class="link" data-act="pause-new">请假</button>
+      ${isPartner() ? "" : `<button class="link" data-act="pause-new">请假</button>`}
     </div>
   </div>
   ${tasks.map(taskHTML).join("")}
@@ -1345,7 +1398,7 @@ function punishBody(){
 
   <div class="sec-h">
     <h2>惩罚池</h2>
-    <button class="link" data-act="goto-settings">去修改</button>
+    ${isPartner() ? "" : `<button class="link" data-act="goto-settings">去修改</button>`}
   </div>
   <p class="poollabel">普通</p>
   <div class="pool">${state.pool.map(p => `<span>${esc(p)}</span>`).join("")}</div>
@@ -1400,7 +1453,7 @@ function rewardBody(){
 
   <div class="sec-h">
     <h2>奖励池</h2>
-    <button class="link" data-act="goto-settings">去修改</button>
+    ${isPartner() ? "" : `<button class="link" data-act="goto-settings">去修改</button>`}
   </div>
   <div class="pool">${state.rewards.map(p => `<span>${esc(p)}</span>`).join("")}</div>
 
@@ -1624,7 +1677,7 @@ function settingsHTML(){
 
   <div class="card">
     <h3>两台手机同步</h3>
-    <p class="hint left" style="margin:0 0 12px">两边填同一个房间号，看到的就是同一份数据。房间号就是钥匙，别乱发。</p>
+    <p class="hint left" style="margin:0 0 12px">你这台配好之后，点「复制打卡端链接」发给他，他点开就自动连上，不用手填地址和密钥。</p>
     <div class="field">
       <label for="s-mode">服务</label>
       <select id="s-mode" data-set="syncMode">
@@ -1634,8 +1687,8 @@ function settingsHTML(){
     </div>
     <label class="flabel" for="s-url">服务地址</label>
     <input type="text" id="s-url" data-set="syncUrl" value="${esc(syncCfg.url)}" placeholder="${syncCfg.mode === "supabase" ? "https://xxxx.supabase.co" : "http://192.168.1.10:8787"}" autocapitalize="off" spellcheck="false">
-    <label class="flabel" for="s-key">密钥${syncCfg.mode === "supabase" ? "（Supabase anon key）" : "（自建服务器可留空）"}</label>
-    <input type="text" id="s-key" data-set="syncKey" value="${esc(syncCfg.key)}" placeholder="eyJhbGciOi..." autocapitalize="off" spellcheck="false">
+    <label class="flabel" for="s-key">密钥${syncCfg.mode === "supabase" ? "（Publishable / anon key）" : "（自建服务器可留空）"}</label>
+    <input type="text" id="s-key" data-set="syncKey" value="${esc(syncCfg.key)}" placeholder="sb_publishable_... 或 eyJ..." autocapitalize="off" spellcheck="false">
     <label class="flabel" for="s-room">房间号（两台手机填一样的）</label>
     <div style="display:flex;gap:8px;align-items:center">
       <input type="text" id="s-room" data-set="syncRoom" value="${esc(syncCfg.room)}" placeholder="点右边生成一个" autocapitalize="off" spellcheck="false">
@@ -1643,9 +1696,12 @@ function settingsHTML(){
     </div>
     <button class="btn primary small" style="margin-top:14px" data-act="sync-now">${syncCfg.lastSync ? "立即同步" : "连接并同步"}</button>
     ${syncCfg.room ? `<button class="btn ghost small" style="margin-top:8px" data-act="sync-off">断开同步</button>` : ""}
-    <p class="hint left" style="margin:12px 0 0;font-size:11px">${syncStatus}</p>
+    <p class="hint left" style="margin:12px 0 0;font-size:11px">${syncStatus} · 本机是${isPartner() ? "打卡端" : "管理端"}</p>
     ${syncCfg.room ? `<button class="link" data-act="copy-room" style="margin-top:8px">复制房间号</button>` : ""}
-    <p class="hint left" style="margin:10px 0 0;font-size:11px">没有加密，房间号就是唯一的钥匙；在意隐私就用自建服务器。</p>
+    ${syncCfg.room && syncCfg.url ? `
+      <button class="btn ghost small" style="margin-top:10px" data-act="copy-invite-partner">复制打卡端链接（发给他）</button>
+      <button class="btn ghost small" style="margin-top:8px" data-act="copy-invite-owner">复制管理端链接（自己的设备）</button>` : ""}
+    <p class="hint left" style="margin:10px 0 0;font-size:11px">链接里带着房间号和密钥，只发给对方；没有加密。</p>
   </div>
 
   <div class="card">
@@ -2194,7 +2250,7 @@ document.getElementById("view").addEventListener("click", e => {
     case "export":      exportData(); break;
     case "import":      $("#importFile").click(); break;
     case "reset":       resetAll(); break;
-    case "goto-settings": tab = "settings"; window.scrollTo(0, 0); render(); break;
+    case "goto-settings": if(isPartner()) break; tab = "settings"; window.scrollTo(0, 0); render(); break;
     case "goto-award":  tab = "punish"; awardTab = "punish"; window.scrollTo(0, 0); render(); break;
     case "goto-week":   tab = "week"; window.scrollTo(0, 0); render(); break;
     case "settle":      settleWeek(); break;
@@ -2222,6 +2278,14 @@ document.getElementById("view").addEventListener("click", e => {
       break;
     case "copy-room":
       copyText(syncCfg.room, () => toast("房间号复制好了"));
+      break;
+    case "copy-invite-partner":
+      if(!syncReady()){ toast("先把地址和房间号填好"); break; }
+      copyText(inviteLink("partner"), () => toast("发给他，点开就自动连上"));
+      break;
+    case "copy-invite-owner":
+      if(!syncReady()){ toast("先把地址和房间号填好"); break; }
+      copyText(inviteLink("owner"), () => toast("管理端链接复制好了"));
       break;
   }
 });
@@ -2307,13 +2371,14 @@ $("#importFile").addEventListener("change", e => {
 /* =========================================================
    七、启动
    ========================================================= */
+const joinedByInvite = applyInvite();
 noticeMilestone();
 persist();
 render();
 
 if(syncReady()){
   startSyncLoop();
-  setTimeout(() => syncNow(false), 1200);
+  setTimeout(() => syncNow(joinedByInvite), joinedByInvite ? 400 : 1200);
 }
 document.addEventListener("visibilitychange", () => {
   if(document.visibilityState === "visible" && syncReady()) syncNow(false);
@@ -2323,6 +2388,8 @@ document.addEventListener("visibilitychange", () => {
 try{
   window.__bond = {
     get state(){ return state; },
+    get role(){ return role; },
+    get sync(){ return syncCfg; },
     mergeState: mergeState,
     normalize: normalize,
     syncNow: syncNow
