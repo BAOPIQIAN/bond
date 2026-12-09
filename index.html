@@ -1,0 +1,2334 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F6F1E8">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="约束小账本">
+<meta name="description" content="两个人的每日约定：打卡、记录违约、抽惩罚。数据只存在本机。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23BE5539'/%3E%3Cpath d='M28 52l14 14 30-30' stroke='%23FFF6EF' stroke-width='9' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<title>约束小账本</title>
+<style>
+  :root{
+    --paper:#F6F1E8;
+    --card:#FFFCF6;
+    --ink:#2B2620;
+    --ink2:#6F655A;
+    --ink3:#A2988B;
+    --line:#EAE0D1;
+    --line2:#F2EADC;
+    --accent:#BE5539;
+    --accent-soft:#F7E4DA;
+    --sage:#5C7D63;
+    --sage-bg:#E7EFE6;
+    --shadow:0 1px 1px rgba(43,38,32,.03), 0 12px 28px -20px rgba(43,38,32,.45);
+    --serif:"Songti SC","Source Han Serif SC","Noto Serif CJK SC",Georgia,"Times New Roman",serif;
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0;
+    background:
+      radial-gradient(900px 460px at 50% -180px, #FFF9F0 0%, rgba(255,249,240,0) 62%),
+      var(--paper);
+    color:var(--ink);
+    font:15px/1.6 ui-sans-serif,-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Segoe UI",sans-serif;
+    -webkit-font-smoothing:antialiased;
+    -webkit-tap-highlight-color:transparent;
+    touch-action:manipulation;
+  }
+  button{font:inherit;color:inherit;-webkit-appearance:none}
+  .shell{max-width:470px;margin:0 auto;padding:26px 20px 120px}
+
+  /* ---------- 通用头部 ---------- */
+  .top{margin-bottom:14px}
+  .kicker{font-size:11px;letter-spacing:.16em;color:var(--ink3);text-transform:uppercase}
+  h1{font-family:var(--serif);font-size:29px;line-height:1.25;font-weight:600;letter-spacing:.01em;margin:7px 0 5px}
+  .sub{margin:0;font-size:12.5px;color:var(--ink2);letter-spacing:.02em}
+  .sub b{font-weight:600;color:var(--ink)}
+
+  /* ---------- 进度环 ---------- */
+  .ringwrap{position:relative;display:grid;place-items:center;margin:20px 0 18px}
+  .ring{width:190px;height:190px;transform:rotate(-90deg);overflow:visible}
+  .ring-bg{fill:none;stroke:var(--line);stroke-width:7}
+  .ring-fg{fill:none;stroke:var(--accent);stroke-width:7;stroke-linecap:round;
+    transition:stroke-dashoffset .7s cubic-bezier(.2,.85,.25,1),stroke .4s}
+  .ring.finished .ring-fg{stroke:var(--sage)}
+  .ring-center{position:absolute;text-align:center}
+  .pct{display:block;font-family:var(--serif);font-size:46px;line-height:1;letter-spacing:-.01em}
+  .pct small{font-size:17px;color:var(--ink3);margin-left:2px}
+  .pctsub{display:block;margin-top:8px;font-size:11.5px;color:var(--ink3);letter-spacing:.08em}
+
+  /* ---------- 数据条 ---------- */
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);background:var(--card);border:1px solid var(--line);
+    border-radius:16px;padding:13px 0;box-shadow:var(--shadow)}
+  .stat{text-align:center;position:relative;padding:0 2px}
+  .stat+.stat::before{content:"";position:absolute;left:0;top:4px;bottom:4px;width:1px;background:var(--line2)}
+  .stat b{display:block;font-family:var(--serif);font-size:22px;font-weight:600;line-height:1.25}
+  .stat span{font-size:10.5px;color:var(--ink3);letter-spacing:.04em;white-space:nowrap}
+
+  /* ---------- 区块标题 ---------- */
+  .sec-h{display:flex;align-items:baseline;justify-content:space-between;margin:26px 0 12px}
+  .sec-h h2{font-family:var(--serif);font-size:15px;font-weight:600;letter-spacing:.1em;margin:0}
+  .link{background:none;border:0;padding:2px 0;font-size:11.5px;color:var(--ink3);letter-spacing:.06em;cursor:pointer;text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--line)}
+  .link:active{color:var(--accent)}
+
+  /* ---------- 任务卡 ---------- */
+  .task{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;
+    background:var(--card);border:1px solid var(--line);border-radius:18px;padding:13px 14px;margin-bottom:10px;
+    box-shadow:var(--shadow);transition:background .25s,border-color .25s}
+  .task.done{background:linear-gradient(180deg,#FAFCF8,#F3F8F2);border-color:#DDE8DA}
+  .emoji{width:38px;height:38px;border-radius:12px;background:var(--line2);display:grid;place-items:center;font-size:18px;line-height:1}
+  .done .emoji{background:#EDF3EB}
+  .tbody{min-width:0}
+  .trow{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+  .tname{font-size:15px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tval{font-size:12.5px;color:var(--ink2);font-variant-numeric:tabular-nums;white-space:nowrap}
+  .tval i{font-style:normal;color:var(--ink3);font-size:11px}
+  .tmeta{margin-top:3px;font-size:11.5px;color:var(--ink3);letter-spacing:.02em}
+  .done .tmeta{color:#8AA089}
+  .bar{height:5px;border-radius:99px;background:var(--line2);overflow:hidden;margin-top:8px}
+  .bar i{display:block;height:100%;border-radius:99px;background:var(--accent);transition:width .5s cubic-bezier(.2,.85,.25,1)}
+  .done .bar i{background:var(--sage)}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
+  .chip{border:1px solid var(--line);background:#FFFDF9;border-radius:99px;padding:5px 10px;font-size:12px;
+    color:var(--ink2);cursor:pointer;transition:.15s;font-variant-numeric:tabular-nums}
+  .chip:active{transform:scale(.95)}
+  .chip.primary{color:var(--accent);border-color:#EFD0C3;background:#FDF2ED}
+  .check{width:31px;height:31px;border-radius:50%;border:1.5px solid #D9CDB9;background:transparent;
+    color:transparent;display:grid;place-items:center;font-size:14px;cursor:pointer;transition:.22s;flex:none}
+  .check:active{transform:scale(.9)}
+  .done .check{background:var(--sage);border-color:var(--sage);color:#fff}
+
+  .hint{font-size:11.5px;color:var(--ink3);text-align:center;margin:14px 4px 0;line-height:1.7}
+
+  .pool{display:flex;flex-wrap:wrap;gap:7px}
+  .pool span{font-size:11.5px;color:var(--ink2);background:var(--line2);border:1px solid var(--line);
+    border-radius:8px;padding:5px 9px;line-height:1.5}
+
+  /* ---------- 卡片 ---------- */
+  .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;box-shadow:var(--shadow);margin-bottom:14px}
+  .card h3{font-size:12px;font-weight:600;letter-spacing:.12em;color:var(--ink3);margin:0 0 12px;text-transform:uppercase}
+
+  /* ---------- 日历 ---------- */
+  .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+  .wd{text-align:center;font-size:10px;color:var(--ink3);letter-spacing:.06em;padding-bottom:2px}
+  .cell{position:relative;aspect-ratio:1/1;border:1px solid transparent;border-radius:10px;display:grid;place-items:center;
+    font-size:11.5px;font-variant-numeric:tabular-nums;cursor:pointer;padding:0;background:#F1E8D9;color:#B5A996;transition:.15s}
+  .cell.full{background:var(--sage);color:#F6FAF5}
+  .cell.part{background:var(--accent-soft);color:var(--accent)}
+  .cell.zero{background:#F0E6D6;color:#B4A794}
+  .cell.future{background:transparent;border:1px dashed var(--line);color:#C9BFB0;cursor:default}
+  .cell.pause{background:var(--sage-bg);color:#7C9380;font-size:10px;letter-spacing:.06em}
+  .cell.sel{outline:2px solid var(--ink);outline-offset:2px}
+  .cell.has-v::after{content:"";position:absolute;top:4px;right:4px;width:5px;height:5px;border-radius:50%;
+    background:var(--accent);box-shadow:0 0 0 1.5px rgba(255,252,246,.55)}
+  .cell.full.has-v::after{background:#F7CBAA;box-shadow:none}
+  .legend{display:flex;gap:14px;margin-top:12px;font-size:10.5px;color:var(--ink3);letter-spacing:.04em;flex-wrap:wrap}
+  .legend i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+
+  /* ---------- 列表行 ---------- */
+  .row{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line2);font-size:13px}
+  .row:last-child{border-bottom:0;padding-bottom:2px}
+  .row .dot{width:7px;height:7px;border-radius:50%;flex:none;background:var(--accent);opacity:.55}
+  .row.ok .dot{background:var(--sage);opacity:.8}
+  .row .grow{flex:1;min-width:0}
+  .row .grow b{font-weight:500;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .row .grow span{font-size:11px;color:var(--ink3)}
+  .row .tag{font-size:10.5px;color:var(--ink3);letter-spacing:.06em;white-space:nowrap}
+
+  /* ---------- 按钮 ---------- */
+  .btn{display:block;width:100%;border:1px solid transparent;border-radius:14px;padding:13px;font-size:15px;
+    font-weight:500;letter-spacing:.05em;cursor:pointer;transition:.18s;background:var(--accent);color:#FFF8F4}
+  .btn:active{transform:scale(.985)}
+  .btn[disabled]{background:#E4DACA;color:#A89C8B;cursor:not-allowed}
+  .btn.ghost{background:transparent;border-color:var(--line);color:var(--ink2)}
+  .btn.small{padding:9px;font-size:13px;border-radius:12px}
+  .btn.danger{background:transparent;border-color:#E3C4BA;color:var(--accent)}
+  .btn.big{padding:16px;font-size:16px;font-family:var(--serif);letter-spacing:.12em}
+  .btn+.btn{margin-top:9px}
+
+  /* ---------- 惩罚页 ---------- */
+  .hero{text-align:center;padding:22px 16px}
+  .hero .num{font-family:var(--serif);font-size:52px;line-height:1;font-weight:600}
+  .hero .num small{font-size:14px;color:var(--ink3);margin-left:4px;letter-spacing:.1em}
+  .hero .lab{margin-top:6px;font-size:11.5px;color:var(--ink3);letter-spacing:.12em}
+  .hero .flex{display:flex;justify-content:center;gap:18px;margin-top:16px;padding-top:14px;border-top:1px solid var(--line2);
+    font-size:12px;color:var(--ink2)}
+  .hero .flex b{font-family:var(--serif);font-size:16px;color:var(--accent);margin:0 2px}
+  .punish-item{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);
+    border-radius:14px;padding:12px 14px;margin-bottom:9px;font-size:14px;box-shadow:var(--shadow)}
+  .punish-item .txt{flex:1}
+  .punish-item .ts{font-size:10.5px;color:var(--ink3);letter-spacing:.06em}
+  .tick{width:26px;height:26px;border-radius:8px;border:1.5px solid #D9CDB9;background:transparent;color:transparent;
+    display:grid;place-items:center;font-size:13px;cursor:pointer;flex:none}
+  .punish-item.done{opacity:.55}
+  .punish-item.done .txt{text-decoration:line-through;text-decoration-color:var(--ink3)}
+  .punish-item.done .tick{background:var(--sage);border-color:var(--sage);color:#fff}
+
+  /* ---------- 设置 ---------- */
+  .field{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:10px 0;border-bottom:1px solid var(--line2)}
+  .field:last-child{border-bottom:0}
+  .field label{font-size:13.5px;color:var(--ink2);flex:none}
+  .field input[type=text],.field input[type=number],.field input[type=time]{width:150px;text-align:left}
+  .field input[type=number]{text-align:center}
+  .field select{width:150px;padding:9px 10px;font-size:13px}
+  input,textarea,select{
+    width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:#FFFDF9;
+    color:var(--ink);font:inherit;font-size:14px;outline:none;transition:border-color .2s,box-shadow .2s
+  }
+  input:focus,textarea:focus,select:focus{border-color:#DDB6A6;box-shadow:0 0 0 3px rgba(190,85,57,.08)}
+  textarea{resize:vertical;min-height:132px;line-height:1.9;font-size:13px}
+  .taskline{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line2)}
+  .taskline:last-child{border-bottom:0}
+  .taskline .n{flex:1;min-width:0}
+  .taskline .n b{display:block;font-weight:500;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .taskline .n span{font-size:11px;color:var(--ink3)}
+  .mini{background:none;border:0;color:var(--ink3);font-size:12px;padding:6px;cursor:pointer;letter-spacing:.04em}
+  .mini:active{color:var(--accent)}
+  .mini.warn{color:#B9765F}
+
+  /* ---------- 底部导航 ---------- */
+  .tabbar{position:fixed;left:50%;bottom:0;transform:translateX(-50%);width:100%;max-width:470px;z-index:30;
+    display:grid;grid-template-columns:repeat(5,1fr);gap:0;padding:7px 6px calc(7px + env(safe-area-inset-bottom));
+    background:rgba(255,252,246,.93);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+    border-top:1px solid var(--line)}
+  .tab{display:grid;justify-items:center;gap:3px;background:none;border:0;padding:5px 0;color:var(--ink3);
+    font-size:10px;letter-spacing:.1em;cursor:pointer;transition:color .2s}
+  .tab svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+  .tab.on{color:var(--accent)}
+
+  /* ---------- 浮层 ---------- */
+  .overlay{position:fixed;inset:0;z-index:80;display:grid;place-items:center;padding:22px;
+    background:rgba(43,38,32,.42);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);animation:fade .2s ease}
+  @keyframes fade{from{opacity:0}}
+  .modal{width:100%;max-width:380px;background:var(--card);border-radius:22px;padding:22px;
+    box-shadow:0 40px 80px -30px rgba(0,0,0,.55);animation:pop .26s cubic-bezier(.2,.9,.3,1.2);max-height:88vh;overflow:auto}
+  @keyframes pop{from{transform:translateY(14px) scale(.97);opacity:0}}
+  .modal h3{font-family:var(--serif);font-size:19px;font-weight:600;letter-spacing:.04em;margin:0 0 4px}
+  .modal .desc{font-size:12px;color:var(--ink3);margin:0 0 16px;line-height:1.7}
+  .modal .actions{display:flex;gap:9px;margin-top:18px}
+  .modal .actions .btn{margin-top:0}
+  .seg{display:flex;gap:6px;background:var(--line2);border-radius:12px;padding:4px;margin:6px 0 14px}
+  .seg button{flex:1;border:0;background:transparent;border-radius:9px;padding:8px;font-size:13px;color:var(--ink2);cursor:pointer;transition:.18s}
+  .seg button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 4px rgba(43,38,32,.1)}
+  .flabel{display:block;font-size:11px;color:var(--ink3);letter-spacing:.1em;margin:14px 0 6px}
+  .emojis{display:flex;flex-wrap:wrap;gap:6px}
+  .emojis button{width:36px;height:36px;border-radius:10px;border:1px solid var(--line);background:#FFFDF9;
+    font-size:17px;line-height:1;cursor:pointer;padding:0;transition:.15s}
+  .emojis button.on{border-color:var(--accent);background:var(--accent-soft);transform:scale(1.04)}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+
+  /* ---------- 抽惩罚 ---------- */
+  .drawbox{text-align:center;padding:6px 2px 0}
+  .drawbox .kicker{margin-bottom:22px}
+  .drawtext{font-family:var(--serif);font-size:25px;line-height:1.45;min-height:104px;display:grid;place-items:center;
+    color:var(--accent);padding:0 6px}
+  .drawtext.settle{animation:settle .5s cubic-bezier(.2,.9,.3,1.4)}
+  @keyframes settle{0%{transform:scale(.9);filter:blur(3px);opacity:.4}100%{transform:scale(1);filter:none;opacity:1}}
+
+  /* ---------- 连击 / 请假 / 奖惩 ---------- */
+  .badge{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:6px;background:var(--accent-soft);
+    color:var(--accent);font-size:10px;letter-spacing:.03em;white-space:nowrap;vertical-align:1px}
+  .banner{display:flex;align-items:center;gap:8px;background:var(--sage-bg);border:1px solid #D6E3D5;
+    border-radius:16px;padding:11px 14px;margin:0 0 14px;font-size:12.5px;color:#4C6A50;line-height:1.6}
+  .banner b{font-weight:600}
+  .links{display:flex;gap:14px;align-items:baseline}
+  .seg2{display:flex;gap:6px;margin:2px 0 18px;background:var(--line2);border-radius:13px;padding:4px}
+  .seg2 button{flex:1;border:0;background:transparent;border-radius:10px;padding:9px;font-size:13.5px;
+    font-family:var(--serif);letter-spacing:.14em;color:var(--ink2);cursor:pointer;transition:.18s}
+  .seg2 button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 4px rgba(43,38,32,.1)}
+  .progress{height:5px;border-radius:99px;background:var(--line2);overflow:hidden;margin:14px 0 0}
+  .progress i{display:block;height:100%;border-radius:99px;background:var(--sage);transition:width .5s}
+  .shieldcard{display:flex;align-items:center;gap:12px;padding:13px 15px}
+  .shieldcard .grow{flex:1;min-width:0}
+  .shieldcard b{font-size:14px;font-weight:600;display:block}
+  .shieldcard span{font-size:11px;color:var(--ink3);letter-spacing:.02em}
+  .shieldcard .btn{width:auto;flex:none;padding:8px 14px;font-size:12.5px}
+  .card.hero.reward .flex b{color:var(--sage)}
+  .btn.reward{background:var(--sage);color:#F7FBF6}
+  .btn.reward[disabled]{background:#E4DACA;color:#A89C8B}
+  .drawbox.reward .kicker,.drawbox.reward .drawtext{color:var(--sage)}
+  .poollabel{font-size:10px;letter-spacing:.12em;color:var(--ink3);margin:0 0 7px}
+  .poollabel+.pool+.poollabel{margin-top:14px}
+  .row.forgiven .grow b{text-decoration:line-through;text-decoration-color:var(--ink3);opacity:.6}
+  .row .tag.warn{color:var(--accent)}
+  .hint.left{text-align:left}
+
+  /* ---------- 周报 ---------- */
+  .wkrow{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink2)}
+  .wkrow .wke{width:20px;text-align:center;font-size:14px}
+  .wkrow .wkn{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .wkrow .wkv{font-variant-numeric:tabular-nums;font-size:12px;color:var(--ink3)}
+  .wkbar{height:4px;border-radius:99px;background:var(--line2);margin:6px 0 12px;overflow:hidden}
+  .wkbar i{display:block;height:100%;border-radius:99px;background:var(--accent)}
+  .q{font-size:12.5px;line-height:1.95;color:var(--ink2)}
+  .q b{color:var(--ink);font-weight:600}
+
+  /* ---------- 基本要求 ---------- */
+  .rules{background:linear-gradient(180deg,#FFFDF8,#FAF4E8)}
+  .rulelist{margin:0;padding:0;list-style:none;counter-reset:r}
+  .rulelist li{counter-increment:r;position:relative;padding:9px 0 9px 26px;font-size:13.5px;
+    line-height:1.8;color:var(--ink2);border-bottom:1px dashed var(--line2)}
+  .rulelist li:last-child{border-bottom:0;padding-bottom:2px}
+  .rulelist li::before{content:counter(r,decimal-leading-zero);position:absolute;left:0;top:10px;
+    font-family:var(--serif);font-size:11px;color:var(--accent);opacity:.8;letter-spacing:.04em}
+
+  /* ---------- toast / 彩纸 ---------- */
+  .toast{position:fixed;left:50%;bottom:96px;transform:translate(-50%,10px);z-index:90;background:#2B2620;color:#FFF8EE;
+    padding:10px 18px;border-radius:99px;font-size:13px;letter-spacing:.03em;opacity:0;pointer-events:none;
+    transition:opacity .25s,transform .25s;white-space:nowrap;max-width:88vw;overflow:hidden;text-overflow:ellipsis}
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+  .confetti{position:fixed;top:-14px;width:7px;height:12px;border-radius:2px;z-index:85;pointer-events:none;
+    animation:fall 1.7s cubic-bezier(.3,.6,.6,1) forwards}
+  @keyframes fall{to{transform:translateY(108vh) rotate(560deg);opacity:.9}}
+  @media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+
+<main class="shell"><div id="view"></div></main>
+
+<nav class="tabbar" id="tabbar" aria-label="主导航">
+  <button class="tab on" data-tab="today" aria-label="今日">
+    <svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="16" rx="4"/><path d="M8 3v3M16 3v3M3.5 9.5h17M9 14.6l2 2 4-4.2"/></svg>
+    <span>今日</span>
+  </button>
+  <button class="tab" data-tab="history" aria-label="回顾">
+    <svg viewBox="0 0 24 24"><path d="M4 20V4M4 20h16M8 16v-4M12 16V8M16 16v-6"/></svg>
+    <span>回顾</span>
+  </button>
+  <button class="tab" data-tab="week" aria-label="周报">
+    <svg viewBox="0 0 24 24"><path d="M6.5 3.5h7.2L18 7.8v12.7H6.5z"/><path d="M13.5 3.5v4.5H18M9.8 12h5M9.8 15.4h3.2"/></svg>
+    <span>周报</span>
+  </button>
+  <button class="tab" data-tab="punish" aria-label="奖惩">
+    <svg viewBox="0 0 24 24"><path d="M12 3.5v17M8.5 20.5h7M4 7.5h16"/><path d="M6.6 7.5 4.2 13.4h4.8L6.6 7.5zM17.4 7.5l-2.4 5.9h4.8l-2.4-5.9z"/></svg>
+    <span>奖惩</span>
+  </button>
+  <button class="tab" data-tab="settings" aria-label="设置">
+    <svg viewBox="0 0 24 24"><path d="M4 7h9M18.5 7H20M4 17h2M10.5 17H20"/><circle cx="15.5" cy="7" r="2.2"/><circle cx="7.5" cy="17" r="2.2"/></svg>
+    <span>设置</span>
+  </button>
+</nav>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<input type="file" id="importFile" accept=".json,application/json" hidden>
+
+<script>
+(function(){
+"use strict";
+
+/* =========================================================
+   一、小工具
+   ========================================================= */
+const KEY = "bond-ledger-v1";
+const WD  = ["周日","周一","周二","周三","周四","周五","周六"];
+const $   = (s, r = document) => r.querySelector(s);
+const pad = n => String(n).padStart(2, "0");
+const uid = () => Math.random().toString(36).slice(2, 8);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+function ymd(d){ return d.getFullYear() + "-" + pad(d.getMonth()+1) + "-" + pad(d.getDate()); }
+function parseYmd(s){ const [y,m,d] = s.split("-").map(Number); return new Date(y, m-1, d); }
+function addDays(s, n){ const d = parseYmd(s); d.setDate(d.getDate() + n); return ymd(d); }
+function todayStr(){ return ymd(new Date()); }
+function hhmm(d){ return pad(d.getHours()) + ":" + pad(d.getMinutes()); }
+function dueMs(date, hm){
+  const d = parseYmd(date);
+  const [h, m] = hm.split(":").map(Number);
+  d.setHours(h || 0, m || 0, 0, 0);
+  return d.getTime();
+}
+function fmtLong(s){ const d = parseYmd(s); return (d.getMonth()+1) + "月" + d.getDate() + "日 · " + WD[d.getDay()]; }
+function fmtShort(s){
+  const t = todayStr();
+  if(s === t) return "今天";
+  if(s === addDays(t, -1)) return "昨天";
+  const d = parseYmd(s);
+  return (d.getMonth()+1) + "月" + d.getDate() + "日";
+}
+function daysBetween(a, b){ return Math.round((parseYmd(b) - parseYmd(a)) / 86400000); }
+function isSunday(){ return parseYmd(todayStr()).getDay() === 0; }
+
+/* =========================================================
+   二、数据
+   ========================================================= */
+function seedTasks(){
+  const t = todayStr();
+  return [
+    { id:"t1", emoji:"☀️", name:"说早安",     type:"check",  target:0,    unit:"",   step:0,   due:"09:00", createdAt:t, createdTs:Date.now() },
+    { id:"t2", emoji:"💧", name:"喝水",       type:"number", target:2000, unit:"ml", step:250, due:"22:00", createdAt:t, createdTs:Date.now() },
+    { id:"t3", emoji:"🏃", name:"运动",       type:"number", target:30,   unit:"分钟", step:10, due:"22:00", createdAt:t, createdTs:Date.now() },
+    { id:"t4", emoji:"🌙", name:"睡前说晚安", type:"check",  target:0,    unit:"",   step:0,   due:"23:30", createdAt:t, createdTs:Date.now() }
+  ];
+}
+const DEFAULT_POOL = [
+  "请对方吃一顿想吃的",
+  "承包一周的洗碗",
+  "给对方按摩 15 分钟",
+  "发一个 52 元红包",
+  "手写一封 300 字检讨",
+  "今天不许打游戏",
+  "唱一首歌，发语音过来",
+  "讲一个睡前故事",
+  "做 30 个深蹲",
+  "周末陪逛街两小时，不许喊累"
+];
+/* 连断 3 天以上，从这里抽 */
+const HEAVY_POOL = [
+  "手写一封 800 字检讨书，当面念",
+  "承包一个月的洗碗",
+  "发一个 520 元红包",
+  "一个月不许打游戏",
+  "陪对方逛一整天街，全程不许看手机",
+  "把欠的事补上，再多做一遍"
+];
+const DEFAULT_REWARDS = [
+  "让对方请吃一顿大餐",
+  "指定对方做一件小事",
+  "免做一次家务",
+  "挑一部电影，一起看完",
+  "获得一次「今天听我的」",
+  "睡到自然醒，早餐送到床边"
+];
+/* 不用打卡的基本要求，只给两个人看 */
+const DEFAULT_RULES = [
+  "沟通要有理有据，不翻旧账",
+  "有事当天说，不隔夜",
+  "答应的事要做到，做不到提前说",
+  "吵架可以，不冷战、不人身攻击"
+];
+const DEFAULT_MULTIPLIERS = [1, 2, 3];
+
+function defaultState(){
+  const t = todayStr();
+  return {
+    v: 2,
+    me: "我",
+    partner: "宝宝",
+    threshold: 3,
+    startDate: t,
+    tasks: seedTasks(),
+    logs: {},
+    manual: [],
+    pool: DEFAULT_POOL.slice(),
+    heavyPool: HEAVY_POOL.slice(),
+    rewards: DEFAULT_REWARDS.slice(),
+    rules: DEFAULT_RULES.slice(),
+    multipliers: DEFAULT_MULTIPLIERS.slice(),
+    rewardEvery: 7,
+    shieldsUsed: 0,
+    lastRewardNotice: 0,
+    drawn: [],
+    drawnRewards: [],
+    pauses: [],
+    forgiven: {},
+    weeks: {},
+    weekNotes: {},
+    weekNoteTs: {},
+    settingsTs: 0,
+    listsTs: 0,
+    lastCelebrated: null
+  };
+}
+
+function normalizeTask(t){
+  if(!t || typeof t !== "object" || !t.name) return null;
+  const type = t.type === "number" ? "number" : "check";
+  return {
+    id: t.id || ("t" + uid()),
+    emoji: t.emoji || "✅",
+    name: String(t.name).slice(0, 24),
+    type: type,
+    target: type === "number" ? Math.max(1, Number(t.target) || 1) : 0,
+    unit: type === "number" ? String(t.unit || "").slice(0, 6) : "",
+    step: type === "number" ? Math.max(1, Number(t.step) || 1) : 0,
+    due: /^\d{2}:\d{2}$/.test(t.due || "") ? t.due : "23:59",
+    createdAt: /^\d{4}-\d{2}-\d{2}$/.test(t.createdAt || "") ? t.createdAt : todayStr(),
+    createdTs: Number(t.createdTs) || 0,
+    updatedAt: Number(t.updatedAt) || 0,
+    deletedAt: Number(t.deletedAt) || 0
+  };
+}
+
+function strList(v, fallback){
+  if(!Array.isArray(v)) return fallback.slice();
+  const list = v.filter(x => typeof x === "string" && x.trim()).map(x => x.trim().slice(0, 60)).slice(0, 40);
+  return list.length ? list : fallback.slice();
+}
+function parseMultipliers(v){
+  let arr = [];
+  if(Array.isArray(v)) arr = v;
+  else if(typeof v === "string") arr = v.split(/[，,\s]+/);
+  arr = arr.map(x => Math.round(Number(x))).filter(n => Number.isFinite(n) && n >= 1 && n <= 9).slice(0, 6);
+  return arr.length ? arr : DEFAULT_MULTIPLIERS.slice();
+}
+
+function normalize(s){
+  const d = defaultState();
+  if(!s || typeof s !== "object") return d;
+  const tasks = Array.isArray(s.tasks) ? s.tasks.map(normalizeTask).filter(Boolean) : d.tasks;
+  const pool  = strList(s.pool, d.pool);
+  const pauses = Array.isArray(s.pauses) ? s.pauses
+    .filter(p => p && /^\d{4}-\d{2}-\d{2}$/.test(p.from || "") && /^\d{4}-\d{2}-\d{2}$/.test(p.to || "") && p.from <= p.to)
+    .map(p => ({ id: p.id || uid(), from: p.from, to: p.to, reason: String(p.reason || "请假").slice(0,40),
+      ts: Number(p.ts) || 0, deletedAt: Number(p.deletedAt) || 0 }))
+    .slice(0, 120) : [];
+  const forgiven = {};
+  if(s.forgiven && typeof s.forgiven === "object"){
+    Object.keys(s.forgiven).forEach(k => { if(s.forgiven[k]) forgiven[k] = Number(s.forgiven[k]) || Date.now(); });
+  }
+  return {
+    v: 2,
+    me: typeof s.me === "string" && s.me.trim() ? s.me.trim().slice(0,12) : d.me,
+    partner: typeof s.partner === "string" && s.partner.trim() ? s.partner.trim().slice(0,12) : d.partner,
+    threshold: Math.min(30, Math.max(1, Number(s.threshold) || 3)),
+    startDate: /^\d{4}-\d{2}-\d{2}$/.test(s.startDate || "") ? s.startDate : todayStr(),
+    tasks: tasks.length ? tasks : d.tasks,
+    logs: (s.logs && typeof s.logs === "object") ? s.logs : {},
+    manual: Array.isArray(s.manual) ? s.manual.filter(x => x && x.date).map(x => ({
+      id: x.id || uid(), date: x.date, reason: String(x.reason || "违约").slice(0,60), ts: Number(x.ts) || Date.now()
+    })) : [],
+    pool: pool,
+    heavyPool: strList(s.heavyPool, d.heavyPool),
+    rewards: strList(s.rewards, d.rewards),
+    rules: Array.isArray(s.rules)
+      ? s.rules.filter(x => typeof x === "string" && x.trim()).map(x => x.trim().slice(0, 60)).slice(0, 20)
+      : d.rules.slice(),
+    multipliers: parseMultipliers(s.multipliers || d.multipliers),
+    rewardEvery: Math.min(60, Math.max(1, Math.round(Number(s.rewardEvery) || 7))),
+    shieldsUsed: Math.max(0, Math.floor(Number(s.shieldsUsed) || 0)),
+    lastRewardNotice: Math.max(0, Math.floor(Number(s.lastRewardNotice) || 0)),
+    drawn: Array.isArray(s.drawn) ? s.drawn.filter(x => x && x.text).map(x => ({
+      id: x.id || uid(), text: String(x.text), ts: Number(x.ts) || Date.now(), done: !!x.done,
+      doneTs: Number(x.doneTs) || null, touchTs: Number(x.touchTs) || 0
+    })) : [],
+    drawnRewards: Array.isArray(s.drawnRewards) ? s.drawnRewards.filter(x => x && x.text).map(x => ({
+      id: x.id || uid(), text: String(x.text), ts: Number(x.ts) || Date.now(), done: !!x.done,
+      doneTs: Number(x.doneTs) || null, touchTs: Number(x.touchTs) || 0
+    })) : [],
+    pauses: pauses,
+    forgiven: forgiven,
+    weeks: (s.weeks && typeof s.weeks === "object" && !Array.isArray(s.weeks)) ? s.weeks : {},
+    weekNotes: (s.weekNotes && typeof s.weekNotes === "object" && !Array.isArray(s.weekNotes)) ? s.weekNotes : {},
+    weekNoteTs: (s.weekNoteTs && typeof s.weekNoteTs === "object" && !Array.isArray(s.weekNoteTs)) ? s.weekNoteTs : {},
+    settingsTs: Number(s.settingsTs) || 0,
+    listsTs: Number(s.listsTs) || 0,
+    lastCelebrated: s.lastCelebrated || null
+  };
+}
+
+let state = load();
+let tab = "today";
+let selectedDay = todayStr();
+let showDrawnAll = false;
+let showRewardDone = false;
+let awardTab = "punish";
+
+function load(){
+  try{
+    const raw = localStorage.getItem(KEY);
+    if(!raw) return defaultState();
+    return normalize(JSON.parse(raw));
+  }catch(e){ return defaultState(); }
+}
+function persist(){
+  try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){ /* 隐私模式可能写不进去 */ }
+}
+function save(){ noticeMilestone(); persist(); scheduleSync(); render(); }
+
+/* =========================================================
+   三、业务判断
+   ========================================================= */
+function tasksOn(date){
+  return state.tasks.filter(t => !t.deletedAt && t.createdAt <= date).slice().sort((a,b) => a.due.localeCompare(b.due));
+}
+function logOf(date, id){
+  const day = state.logs[date];
+  return (day && day[id]) || null;
+}
+function isDone(date, task){
+  const rec = logOf(date, task.id);
+  if(!rec) return false;
+  if(task.type === "number") return Number(rec.value || 0) >= task.target;
+  return !!rec.done;
+}
+function dayStats(date){
+  const tasks = tasksOn(date);
+  const done = tasks.filter(t => isDone(date, t)).length;
+  return { tasks, done, total: tasks.length, ratio: tasks.length ? done / tasks.length : 0 };
+}
+function allDone(date){
+  const s = dayStats(date);
+  return s.total > 0 && s.done === s.total;
+}
+function streak(){
+  let d = todayStr();
+  let guard = 0;
+  if(!isPaused(d) && !allDone(d)) d = addDays(d, -1);
+  let n = 0;
+  while(d >= state.startDate && guard++ < 400){
+    if(isPaused(d)){ d = addDays(d, -1); continue; }   // 请假的日子冻住，不涨也不断
+    if(!allDone(d)) break;
+    n++;
+    d = addDays(d, -1);
+  }
+  return n;
+}
+
+function pauseOn(date){
+  for(const p of state.pauses){
+    if(p.deletedAt) continue;
+    if(date >= p.from && date <= p.to) return p;
+  }
+  return null;
+}
+function isPaused(date){ return !!pauseOn(date); }
+
+function multiplierAt(seq, n){
+  if(!seq || !seq.length) return 1;
+  return seq[Math.min(n - 1, seq.length - 1)];
+}
+
+/* 单项连击：连着多少天没做到（请假不计入） */
+function missStreak(task){
+  const today = todayStr();
+  const now = hhmm(new Date());
+  let d = today, n = 0, guard = 0;
+  while(guard++ < 400 && d >= state.startDate && d >= task.createdAt){
+    if(isPaused(d)){ d = addDays(d, -1); continue; }
+    const settled = d < today || now >= task.due;
+    if(!settled){ d = addDays(d, -1); continue; }
+    if(isDone(d, task)) break;
+    n++;
+    d = addDays(d, -1);
+  }
+  return n;
+}
+function maxMissStreak(){
+  return state.tasks.reduce((m, t) => t.deletedAt ? m : Math.max(m, missStreak(t)), 0);
+}
+
+/* 自动违约：过了截止时间还没做完；连击会加重份数 */
+function autoViolations(){
+  const out = [];
+  const today = todayStr();
+  const now = hhmm(new Date());
+  const run = {};                      // 每项任务的连续未完成天数
+  let d = state.startDate;
+  let guard = 0;
+  while(d <= today && guard++ < 400){
+    const paused = isPaused(d);
+    for(const t of tasksOn(d)){
+      if(isDone(d, t)){ run[t.id] = 0; continue; }
+      if(paused) continue;
+      if(d === today && now < t.due) continue;
+      // 任务是在截止时间之后才建的，这一天不算他的错
+      if(d === t.createdAt && Number(t.createdTs || 0) > dueMs(d, t.due)) continue;
+      run[t.id] = (run[t.id] || 0) + 1;
+      const key = d + "|" + t.id;
+      out.push({
+        kind:"auto", date:d, task:t, key:key,
+        streak: run[t.id],
+        weight: multiplierAt(state.multipliers, run[t.id]),
+        forgiven: !!state.forgiven[key],
+        ts: parseYmd(d).getTime() + 43200000
+      });
+    }
+    d = addDays(d, 1);
+  }
+  return out;
+}
+function allViolations(){
+  const list = autoViolations().map(v => ({
+    kind:"auto", date:v.date, text:v.task.name, task:v.task, key:v.key,
+    weight:v.weight, streak:v.streak, forgiven:v.forgiven, ts:v.ts
+  }));
+  for(const m of state.manual){
+    const key = "m|" + m.id;
+    list.push({
+      kind:"manual", date:m.date, text:m.reason, key:key, id:m.id,
+      weight:1, streak:0, forgiven:!!state.forgiven[key], ts:m.ts
+    });
+  }
+  list.sort((a,b) => a.date === b.date ? b.ts - a.ts : a.date < b.date ? 1 : -1);
+  return list;
+}
+function activeViolations(){ return allViolations().filter(v => !v.forgiven); }
+function totalViolations(){ return activeViolations().length; }
+function totalPoints(){ return activeViolations().reduce((s, v) => s + (v.weight || 1), 0); }
+function availableDraws(){
+  return Math.max(0, Math.floor(totalPoints() / state.threshold) - state.drawn.length);
+}
+function pendingPunish(){ return state.drawn.filter(p => !p.done).length; }
+
+/* 已经攒到的连续达标里程碑：只由打卡记录决定，改不了也刷不出来 */
+function milestonesEarned(){
+  const today = todayStr();
+  let d = state.startDate, run = 0, total = 0, guard = 0;
+  while(d <= today && guard++ < 400){
+    if(isPaused(d)){ d = addDays(d, 1); continue; }
+    if(d === today && !allDone(d)){ d = addDays(d, 1); continue; }   // 今天还没过完，不算断
+    if(allDone(d)){
+      run++;
+      if(run % state.rewardEvery === 0) total++;
+    }else{
+      run = 0;
+    }
+    d = addDays(d, 1);
+  }
+  return total;
+}
+function availableRewards(){
+  return Math.max(0, milestonesEarned() - state.drawnRewards.length);
+}
+function shieldsAvailable(){
+  return Math.max(0, milestonesEarned() - state.shieldsUsed);
+}
+/* 里程碑到账时提一句 */
+function noticeMilestone(){
+  const n = availableRewards();
+  const prev = Number(state.lastRewardNotice || 0);
+  if(n > prev){
+    toast(`连续达标 ${streak()} 天：奖励 +${n - prev} 次，免罚卡 +${n - prev} 张`);
+    state.lastRewardNotice = n;
+  }else if(n < prev){
+    state.lastRewardNotice = n;
+  }
+}
+
+/* ---------- 周报 ---------- */
+function weekStartOf(date){
+  const dow = (parseYmd(date).getDay() + 6) % 7;   // 周一 = 0
+  return addDays(date, -dow);
+}
+function currentWeekStart(){ return weekStartOf(todayStr()); }
+function weekNoOf(start){
+  return Math.max(1, Math.floor(daysBetween(weekStartOf(state.startDate), start) / 7) + 1);
+}
+
+function weekReport(start){
+  const end = addDays(start, 6);
+  const today = todayStr();
+  let done = 0, total = 0, perfect = 0, elapsed = 0;
+  const perTask = {};
+  const weekdayMiss = { 0:0, 1:0, 2:0, 3:0, 4:0, 5:0, 6:0 };
+
+  for(let i = 0; i < 7; i++){
+    const d = addDays(start, i);
+    if(d > today) continue;
+    if(isPaused(d)) continue;              // 请假不计入分母
+    const tasks = tasksOn(d);
+    if(!tasks.length) continue;
+    elapsed++;
+    let dayDone = 0;
+    for(const t of tasks){
+      const rec = perTask[t.id] || (perTask[t.id] = { id:t.id, name:t.name, emoji:t.emoji, done:0, total:0 });
+      rec.total++;
+      total++;
+      if(isDone(d, t)){ rec.done++; done++; dayDone++; }
+      else weekdayMiss[parseYmd(d).getDay()]++;
+    }
+    if(dayDone === tasks.length) perfect++;
+  }
+
+  const inWeek = ts => { const d = ymd(new Date(ts)); return d >= start && d <= end; };
+  const viols = activeViolations().filter(v => v.date >= start && v.date <= end);
+  const list = Object.values(perTask);
+  let worst = null;
+  list.forEach(t => {
+    if(!t.total) return;
+    if(!worst || t.done / t.total < worst.done / worst.total) worst = t;
+  });
+
+  return {
+    start, end, done, total, perfect, elapsed,
+    rate: total ? done / total : 0,
+    violations: viols.length,
+    points: viols.reduce((s, v) => s + (v.weight || 1), 0),
+    punish: state.drawn.filter(p => inWeek(p.ts)).length,
+    reward: state.drawnRewards.filter(r => inWeek(r.ts)).length,
+    perTask: list, worst, weekdayMiss,
+    settled: !!state.weeks[start],
+    ts: state.weeks[start] ? state.weeks[start].ts : null
+  };
+}
+
+function weekComment(r){
+  if(!r.total) return "这周还没开始记录，去「今日」打个卡吧。";
+  const pct = Math.round(r.rate * 100);
+  const w = r.worst;
+  if(r.rate >= 1) return `这周 ${r.elapsed} 天全勤，${pct}%，没什么好挑的。`;
+  if(r.done === 0 && r.elapsed <= 1) return "这周才刚开始，先把今天过好。";
+  if(r.rate >= 0.85) return `${pct}%，很棒的一周。${w ? "唯一松一点的是「" + w.name + "」。" : ""}`;
+  if(r.rate >= 0.6) return `${pct}%，整体还行。${w ? "最弱的是「" + w.name + "」，只做到 " + w.done + "/" + w.total + " 天。" : ""}`;
+  if(r.elapsed <= 2) return `才过了 ${r.elapsed} 天，${pct}%，后面还有机会追回来。`;
+  return `${pct}%，这周有点松。${w ? "「" + w.name + "」只做到 " + w.done + "/" + w.total + " 天，" : ""}下周把目标定得现实一点？`;
+}
+
+/* =========================================================
+   三·五、合并与两端同步
+   ========================================================= */
+const numOf = v => Number(v) || 0;
+
+function mergeTasks(a, b){
+  const map = new Map();
+  for(const t of (a || [])) map.set(t.id, t);
+  for(const t of (b || [])){
+    const cur = map.get(t.id);
+    if(!cur){ map.set(t.id, t); continue; }
+    const ct = Math.max(numOf(cur.updatedAt), numOf(cur.deletedAt));
+    const tt = Math.max(numOf(t.updatedAt), numOf(t.deletedAt));
+    if(tt > ct) map.set(t.id, t);
+  }
+  return [...map.values()];
+}
+
+function mergeLogs(a, b){
+  const out = {};
+  const dates = new Set([...Object.keys(a || {}), ...Object.keys(b || {})]);
+  for(const d of dates){
+    const A = (a && a[d]) || {}, B = (b && b[d]) || {};
+    const row = {};
+    for(const id of new Set([...Object.keys(A), ...Object.keys(B)])){
+      const x = A[id], y = B[id];
+      if(!x) row[id] = y;
+      else if(!y) row[id] = x;
+      else row[id] = numOf(y.ts) > numOf(x.ts) ? y : x;
+    }
+    if(Object.keys(row).length) out[d] = row;
+  }
+  return out;
+}
+
+function mergeByKey(a, b, keyFn, tsFn){
+  const map = new Map();
+  for(const x of (a || [])) map.set(keyFn(x), x);
+  for(const y of (b || [])){
+    const k = keyFn(y);
+    const x = map.get(k);
+    if(!x || tsFn(y) > tsFn(x)) map.set(k, y);
+  }
+  return [...map.values()];
+}
+
+function mergeDrawn(a, b){
+  const map = new Map();
+  for(const x of (a || [])) map.set(x.id, x);
+  for(const y of (b || [])){
+    const x = map.get(y.id);
+    if(!x){ map.set(y.id, y); continue; }
+    const xt = numOf(x.touchTs) || numOf(x.doneTs) || numOf(x.ts);
+    const yt = numOf(y.touchTs) || numOf(y.doneTs) || numOf(y.ts);
+    if(yt > xt) map.set(y.id, y);
+  }
+  return [...map.values()];
+}
+
+function mergeForgiven(a, b){
+  const out = Object.assign({}, a || {});
+  for(const k of Object.keys(b || {})){
+    if(!(k in out) || numOf(b[k]) > numOf(out[k])) out[k] = b[k];
+  }
+  return out;
+}
+
+function mergeWeeks(a, b){
+  const out = Object.assign({}, a || {});
+  for(const k of Object.keys(b || {})){
+    if(!out[k] || numOf(b[k].ts) > numOf(out[k].ts)) out[k] = b[k];
+  }
+  return out;
+}
+
+function mergeNotes(a, b, ta, tb){
+  const notes = {}, ts = {};
+  const keys = new Set([...Object.keys(a || {}), ...Object.keys(b || {})]);
+  for(const k of keys){
+    const at = numOf((ta || {})[k]);
+    const bt = numOf((tb || {})[k]);
+    if(bt > at){ notes[k] = b[k]; ts[k] = bt; }
+    else if(a && a[k] !== undefined){ notes[k] = a[k]; ts[k] = at; }
+    else if(b && b[k] !== undefined){ notes[k] = b[k]; ts[k] = bt; }
+  }
+  return { notes, ts };
+}
+
+/* 两边合一份：同一条记录谁新听谁的，配置类整块取新的 */
+function mergeState(local, remote){
+  if(!remote || typeof remote !== "object" || Array.isArray(remote)) return local;
+  const L = local, R = remote;
+  const out = JSON.parse(JSON.stringify(L));
+
+  if(numOf(R.settingsTs) > numOf(L.settingsTs)){
+    out.me = R.me || L.me;
+    out.partner = R.partner || L.partner;
+    out.threshold = numOf(R.threshold) || L.threshold;
+    out.multipliers = (Array.isArray(R.multipliers) && R.multipliers.length) ? R.multipliers : L.multipliers;
+    out.rewardEvery = numOf(R.rewardEvery) || L.rewardEvery;
+    out.settingsTs = numOf(R.settingsTs);
+  }
+  if(numOf(R.listsTs) > numOf(L.listsTs)){
+    out.pool = (Array.isArray(R.pool) && R.pool.length) ? R.pool : L.pool;
+    out.heavyPool = (Array.isArray(R.heavyPool) && R.heavyPool.length) ? R.heavyPool : L.heavyPool;
+    out.rewards = (Array.isArray(R.rewards) && R.rewards.length) ? R.rewards : L.rewards;
+    out.rules = Array.isArray(R.rules) ? R.rules : L.rules;
+    out.listsTs = numOf(R.listsTs);
+  }
+  if(R.startDate && (!out.startDate || R.startDate < out.startDate)) out.startDate = R.startDate;
+
+  out.shieldsUsed = Math.max(numOf(L.shieldsUsed), numOf(R.shieldsUsed));
+  out.lastRewardNotice = Math.max(numOf(L.lastRewardNotice), numOf(R.lastRewardNotice));
+  out.lastCelebrated = [L.lastCelebrated, R.lastCelebrated].filter(Boolean).sort().pop() || null;
+
+  out.tasks = mergeTasks(L.tasks, R.tasks);
+  out.logs = mergeLogs(L.logs, R.logs);
+  out.manual = mergeByKey(L.manual, R.manual, x => x.id, x => numOf(x.ts));
+  out.drawn = mergeDrawn(L.drawn, R.drawn);
+  out.drawnRewards = mergeDrawn(L.drawnRewards, R.drawnRewards);
+  out.pauses = mergeByKey(L.pauses, R.pauses, x => x.id, x => Math.max(numOf(x.ts), numOf(x.deletedAt)));
+  out.forgiven = mergeForgiven(L.forgiven, R.forgiven);
+  out.weeks = mergeWeeks(L.weeks, R.weeks);
+  const notes = mergeNotes(L.weekNotes, R.weekNotes, L.weekNoteTs, R.weekNoteTs);
+  out.weekNotes = notes.notes;
+  out.weekNoteTs = notes.ts;
+  return out;
+}
+
+/* ---------- 同步配置 ---------- */
+const SYNC_KEY = "bond-sync-v1";
+const SYNC_FIELDS = { syncMode: "mode", syncUrl: "url", syncKey: "key", syncRoom: "room" };
+
+function defaultSyncCfg(){ return { mode: "supabase", url: "", key: "", room: "", lastSync: 0 }; }
+function loadSyncCfg(){
+  try{
+    const raw = localStorage.getItem(SYNC_KEY);
+    return Object.assign(defaultSyncCfg(), raw ? JSON.parse(raw) : {});
+  }catch(e){ return defaultSyncCfg(); }
+}
+function saveSyncCfg(){
+  try{ localStorage.setItem(SYNC_KEY, JSON.stringify(syncCfg)); }catch(e){}
+}
+
+let syncCfg = loadSyncCfg();
+let syncBusy = false;
+let syncErr = "";
+let syncTimer = null;
+let syncDebounce = null;
+let lastPushed = "";
+
+function newRoomCode(){
+  const abc = "abcdefghjkmnpqrstuvwxyz23456789";
+  let s = "";
+  for(let i = 0; i < 20; i++) s += abc[Math.floor(Math.random() * abc.length)];
+  return s;
+}
+function syncBase(){ return (syncCfg.url || "").replace(/\/+$/, ""); }
+function syncReady(){ return !!(syncBase() && syncCfg.room); }
+
+function supabaseHeaders(){
+  const h = { apikey: syncCfg.key, "x-room-code": syncCfg.room };
+  // 老版 anon key 是 JWT（eyJ 开头），要同时放到 Authorization；新版 sb_publishable_ 只放 apikey
+  if(/^eyJ/.test(syncCfg.key)) h.Authorization = "Bearer " + syncCfg.key;
+  return h;
+}
+
+async function pullRemote(){
+  const base = syncBase();
+  if(!base || !syncCfg.room) return null;
+  if(syncCfg.mode === "supabase"){
+    const res = await fetch(`${base}/rest/v1/rooms?code=eq.${encodeURIComponent(syncCfg.room)}&select=doc`, {
+      headers: supabaseHeaders()
+    });
+    if(!res.ok) throw new Error("读不到房间（HTTP " + res.status + "）");
+    const rows = await res.json();
+    return (rows && rows.length) ? rows[0].doc : null;
+  }
+  const customHeaders = syncCfg.key ? { Authorization: "Bearer " + syncCfg.key } : {};
+  const res = await fetch(`${base}/room/${encodeURIComponent(syncCfg.room)}`, { headers: customHeaders });
+  if(res.status === 404) return null;
+  if(!res.ok) throw new Error("读不到房间（HTTP " + res.status + "）");
+  const data = await res.json();
+  return data && data.doc ? data.doc : null;
+}
+
+async function pushRemote(){
+  const base = syncBase();
+  const body = JSON.stringify([{ code: syncCfg.room, doc: state, updated_at: new Date().toISOString() }]);
+  if(syncCfg.mode === "supabase"){
+    const headers = Object.assign({ "Content-Type": "application/json",
+      Prefer: "resolution=merge-duplicates,return=minimal" }, supabaseHeaders());
+    const res = await fetch(`${base}/rest/v1/rooms?on_conflict=code`, {
+      method: "POST",
+      headers: headers,
+      body: body
+    });
+    if(!res.ok) throw new Error("写不进房间（HTTP " + res.status + "）");
+  }else{
+    const headers = { "Content-Type": "application/json" };
+    if(syncCfg.key) headers.Authorization = "Bearer " + syncCfg.key;
+    const res = await fetch(`${base}/room/${encodeURIComponent(syncCfg.room)}`, {
+      method: "PUT",
+      headers: headers,
+      body: JSON.stringify({ doc: state })
+    });
+    if(!res.ok) throw new Error("写不进房间（HTTP " + res.status + "）");
+  }
+}
+
+async function syncNow(manual){
+  if(!syncReady()){ if(manual) toast("先把服务地址和房间号填上"); return; }
+  if(syncBusy) return;
+  if(!manual && document.querySelector(".overlay")) return;
+  syncBusy = true;
+  try{
+    const remote = await pullRemote();
+    if(remote){
+      const merged = normalize(mergeState(state, remote));
+      if(JSON.stringify(merged) !== JSON.stringify(state)){
+        state = merged;
+        persist();
+        render();
+      }
+    }
+    const doc = JSON.stringify(state);
+    if(doc !== lastPushed){
+      await pushRemote();
+      lastPushed = doc;
+    }
+    syncCfg.lastSync = Date.now();
+    syncErr = "";
+    saveSyncCfg();
+    if(manual) toast("同步好了");
+  }catch(e){
+    syncErr = (e && e.message) ? e.message : String(e);
+    if(manual) toast("同步失败：" + syncErr);
+  }finally{
+    syncBusy = false;
+    if(manual || tab === "settings") render();
+  }
+}
+
+function scheduleSync(){
+  if(!syncReady()) return;
+  clearTimeout(syncDebounce);
+  syncDebounce = setTimeout(() => syncNow(false), 1500);
+}
+
+function startSyncLoop(){
+  clearInterval(syncTimer);
+  syncTimer = setInterval(() => {
+    if(document.visibilityState === "hidden") return;
+    if(document.querySelector(".overlay")) return;
+    const el = document.activeElement;
+    if(el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return;
+    syncNow(false);
+  }, 30000);
+}
+
+/* =========================================================
+   四、渲染
+   ========================================================= */
+const C = 2 * Math.PI * 52;
+
+function render(){
+  const y = window.scrollY;
+  const view = $("#view");
+  let html = "";
+  if(tab === "today") html = todayHTML();
+  else if(tab === "history") html = historyHTML();
+  else if(tab === "week") html = weeklyHTML();
+  else if(tab === "punish") html = awardHTML();
+  else html = settingsHTML();
+  view.innerHTML = html;
+  document.querySelectorAll(".tab").forEach(b => b.classList.toggle("on", b.dataset.tab === tab));
+  window.scrollTo(0, y);
+}
+
+/* ---------- 今日 ---------- */
+function taskHTML(t){
+  const d = todayStr();
+  const rec = logOf(d, t.id) || {};
+  const done = isDone(d, t);
+  const isNum = t.type === "number";
+  const val = isNum ? Number(rec.value || 0) : 0;
+  const pct = isNum ? Math.min(100, Math.round(val / t.target * 100)) : (done ? 100 : 0);
+  const meta = isNum
+    ? (done ? t.due + " 前 · 已达标" : t.due + " 前 · 还差 " + Math.max(0, t.target - val) + t.unit)
+    : t.due + " 前" + (rec.ts && rec.done ? " · " + hhmm(new Date(rec.ts)) + " 打卡" : "");
+  const ms = done ? 0 : missStreak(t);
+  const badge = ms >= 2 ? `<span class="badge">连断 ${ms} 天 · ×${multiplierAt(state.multipliers, ms)}</span>` : "";
+
+  const chips = (isNum && !done) ? `
+    <div class="chips">
+      <button class="chip primary" data-act="add" data-id="${t.id}" data-amt="${t.step}">+${t.step}${esc(t.unit)}</button>
+      <button class="chip" data-act="add" data-id="${t.id}" data-amt="${t.step * 2}">+${t.step * 2}${esc(t.unit)}</button>
+      <button class="chip" data-act="custom" data-id="${t.id}">自定义</button>
+    </div>` : "";
+
+  return `
+  <div class="task ${done ? "done" : ""}">
+    <div class="emoji">${esc(t.emoji)}</div>
+    <div class="tbody">
+      <div class="trow">
+        <span class="tname">${esc(t.name)}</span>
+        ${isNum ? `<span class="tval">${val}<i> / ${t.target}${esc(t.unit)}</i></span>` : ""}
+      </div>
+      ${isNum ? `<div class="bar"><i style="width:${pct}%"></i></div>` : ""}
+      <div class="tmeta">${meta}${badge}</div>
+      ${chips}
+    </div>
+    <button class="check" data-act="toggle" data-id="${t.id}"
+      aria-label="${done ? "取消完成" : "完成"}${esc(t.name)}">✓</button>
+  </div>`;
+}
+
+function todayHTML(){
+  const d = todayStr();
+  const tasks = tasksOn(d);
+  const s = dayStats(d);
+  const p = s.ratio;
+  const finished = s.total > 0 && s.done === s.total;
+  const title = finished ? "今天全都做到啦" : "今天也要乖乖的";
+  const dayNo = Math.max(1, daysBetween(state.startDate, d) + 1);
+  const pz = pauseOn(d);
+
+  return `
+  <header class="top">
+    <div class="kicker">${parseYmd(d).getFullYear()}年${parseYmd(d).getMonth()+1}月${parseYmd(d).getDate()}日 · ${WD[parseYmd(d).getDay()]}</div>
+    <h1>${title}</h1>
+    <p class="sub">监督 <b>${esc(state.partner)}</b>的第 ${dayNo} 天</p>
+  </header>
+
+  ${pz ? `<div class="banner">今天请假：<b>「${esc(pz.reason)}」</b> · 这天不记违约</div>` : ""}
+
+  <section class="ringwrap">
+    <svg class="ring ${finished ? "finished" : ""}" viewBox="0 0 120 120" aria-hidden="true">
+      <circle class="ring-bg" cx="60" cy="60" r="52"></circle>
+      <circle class="ring-fg" cx="60" cy="60" r="52"
+        stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${(C * (1 - p)).toFixed(1)}"></circle>
+    </svg>
+    <div class="ring-center">
+      <span class="pct">${Math.round(p * 100)}<small>%</small></span>
+      <span class="pctsub">${s.total} 项里做到 ${s.done} 项</span>
+    </div>
+  </section>
+
+  <div class="stats">
+    <div class="stat"><b>${streak()}</b><span>连续达标</span></div>
+    <div class="stat"><b>${totalViolations()}</b><span>累计违约</span></div>
+    <div class="stat"><b>${pendingPunish()}</b><span>待还惩罚</span></div>
+    <div class="stat"><b>${shieldsAvailable()}</b><span>免罚卡</span></div>
+  </div>
+
+  ${isSunday() && !state.weeks[currentWeekStart()]
+    ? `<p class="hint" style="margin:12px 0 0">今天是周日，<button class="link" data-act="goto-week">去把这周结了</button></p>`
+    : ""}
+
+  ${tasks.length ? `
+  <div class="sec-h">
+    <h2>今日任务</h2>
+    <div class="links">
+      <button class="link" data-act="copy">复制小结</button>
+      <button class="link" data-act="pause-new">请假</button>
+    </div>
+  </div>
+  ${tasks.map(taskHTML).join("")}
+  <p class="hint">过了截止时间还没完成的，每天每项自动记一次违约，连断会加重。<br>数字类任务点「+」快速记录。</p>
+  ` : `
+  <p class="hint">还没有任务，去「设置」里加一条吧。</p>
+  `}
+  ${rulesHTML()}`;
+}
+
+/* 不用打卡的基本要求 */
+function rulesHTML(){
+  if(!state.rules || !state.rules.length) return "";
+  return `
+  <div class="card rules" style="margin-top:18px">
+    <h3>基本要求</h3>
+    <ol class="rulelist">
+      ${state.rules.map(r => `<li>${esc(r)}</li>`).join("")}
+    </ol>
+    <p class="hint left" style="margin:10px 0 0;font-size:11px">不用打勾，记着就行。</p>
+  </div>`;
+}
+
+/* ---------- 回顾 ---------- */
+function calendarHTML(){
+  const today = todayStr();
+  const badDays = new Set(allViolations().map(v => v.date));
+  let start = addDays(today, -34);
+  if(start < state.startDate) start = state.startDate;   // 开始记录之前的日子不画
+  const dow = (parseYmd(start).getDay() + 6) % 7;   // 周一 = 0
+  start = addDays(start, -dow);
+
+  const cells = [];
+  let d = start, guard = 0;
+  while(guard++ < 42){
+    const future = d > today;
+    const before  = d < state.startDate;
+    const paused  = pauseOn(d);
+    const st = dayStats(d);
+    let cls = "cell";
+    if(future || before) cls += " future";
+    else if(paused) cls += " pause";
+    else if(st.total && st.ratio === 1) cls += " full";
+    else if(st.ratio > 0) cls += " part";
+    else cls += " zero";
+    if(!future && !before && !paused && badDays.has(d)) cls += " has-v";
+    if(d === today) cls += " today";
+    if(d === selectedDay && !future && !before) cls += " sel";
+    const label = (!future && !before && paused) ? "休" : parseYmd(d).getDate();
+    cells.push(`<button class="${cls}" data-act="day" data-date="${d}" ${future || before ? "disabled" : ""}
+      aria-label="${fmtLong(d)}${paused ? "，请假" : badDays.has(d) ? "，有违约" : ""}">${label}</button>`);
+    if(d > today && (parseYmd(d).getDay() + 6) % 7 === 6) break;
+    d = addDays(d, 1);
+  }
+
+  const early = daysBetween(state.startDate, today) < 34;
+
+  return `
+  <div class="cal">
+    ${["一","二","三","四","五","六","日"].map(x => `<div class="wd">${x}</div>`).join("")}
+    ${cells.join("")}
+  </div>
+  <div class="legend">
+    <span><i style="background:var(--sage)"></i>全部完成</span>
+    <span><i style="background:var(--accent-soft)"></i>部分完成</span>
+    <span><i style="background:#F0E6D6"></i>没做</span>
+    <span><i style="background:var(--accent);border-radius:50%"></i>有违约</span>
+    <span><i style="background:var(--sage-bg);border:1px solid #D6E3D5"></i>请假</span>
+  </div>
+  ${early ? `<p class="hint" style="text-align:left;margin-top:10px">从 ${fmtLong(state.startDate)} 开始记，一天一天攒起来。</p>` : ""}`;
+}
+
+function dayDetailHTML(){
+  const d = selectedDay;
+  const st = dayStats(d);
+  const pz = pauseOn(d);
+  const byKey = {};
+  allViolations().filter(v => v.date === d).forEach(v => { byKey[v.key] = v; });
+
+  const rows = st.tasks.map(t => {
+    const rec = logOf(d, t.id) || {};
+    const done = isDone(d, t);
+    const v = byKey[d + "|" + t.id];
+    const val = t.type === "number"
+      ? (Number(rec.value || 0) + " / " + t.target + t.unit)
+      : (rec.ts && rec.done ? hhmm(new Date(rec.ts)) + " 打卡" : "未打卡");
+    const tag = done ? "完成" : (pz ? "请假" : (v && v.weight > 1 ? "×" + v.weight : "未完成"));
+    return `<div class="row ${done ? "ok" : ""}">
+      <span class="dot"></span>
+      <span class="grow"><b>${esc(t.emoji)} ${esc(t.name)}</b><span>${val}${v && v.forgiven ? " · 免罚卡抵掉" : ""}</span></span>
+      <span class="tag ${!done && v && v.weight > 1 ? "warn" : ""}">${tag}</span>
+    </div>`;
+  }).join("") || `<p class="hint">这一天还没有任务。</p>`;
+
+  const extra = state.manual.filter(m => m.date === d).map(m => {
+    const v = byKey["m|" + m.id];
+    return `<div class="row ${v && v.forgiven ? "forgiven" : ""}">
+      <span class="dot"></span>
+      <span class="grow"><b>${esc(m.reason)}</b><span>手动补记${v && v.forgiven ? " · 免罚卡抵掉" : ""}</span></span>
+    </div>`;
+  }).join("");
+
+  return `
+  <div class="card">
+    <h3>${fmtLong(d)}</h3>
+    ${pz ? `<div class="banner" style="margin-bottom:12px">这一天请假：<b>「${esc(pz.reason)}」</b></div>` : ""}
+    ${rows}${extra}
+    ${d <= todayStr() ? `<button class="btn ghost small" style="margin-top:14px" data-act="manual" data-date="${d}">给这天补记一次违约</button>` : ""}
+  </div>`;
+}
+
+function historyHTML(){
+  const total = totalViolations();
+  const pts = totalPoints();
+  const list = allViolations();
+  const shown = list.slice(0, 15);
+
+  const rows = shown.map(v => `
+    <div class="row ${v.forgiven ? "forgiven" : ""}">
+      <span class="dot"></span>
+      <span class="grow"><b>${esc(v.text)}</b><span>${fmtShort(v.date)}${
+        v.kind === "manual" ? " · 手动补记" : " · 超时未完成"}${v.weight > 1 ? " · ×" + v.weight + " 加重" : ""}${
+        v.forgiven ? " · 免罚卡已抵" : ""}</span></span>
+      <span class="tag ${!v.forgiven && v.weight > 1 ? "warn" : ""}">${v.forgiven ? "已抵" : v.weight > 1 ? "×" + v.weight : ""}</span>
+    </div>`).join("") || `<p class="hint">还没有违约记录，继续保持。</p>`;
+
+  return `
+  <header class="top">
+    <div class="kicker">回顾</div>
+    <h1>走过的日子</h1>
+    <p class="sub">累计违约 <b>${total}</b> 次 · 共 <b>${pts}</b> 份 · 已完成 <b>${state.drawn.filter(p => p.done).length}</b> 次惩罚</p>
+  </header>
+
+  <div class="card">${calendarHTML()}</div>
+  ${dayDetailHTML()}
+
+  <div class="card">
+    <h3>违约记录${list.length > shown.length ? "（最近 15 条 / 共 " + list.length + " 条）" : ""}</h3>
+    ${rows}
+  </div>`;
+}
+
+/* ---------- 奖惩 ---------- */
+function awardHTML(){
+  const isP = awardTab === "punish";
+  return `
+  <header class="top">
+    <div class="kicker">奖惩</div>
+    <h1>${isP ? "欠下的，总要还" : "说到做到，就该有赏"}</h1>
+    <p class="sub">${isP
+      ? `每 <b>${state.threshold}</b> 份违约，换一次抽取机会`
+      : `连续达标每 <b>${state.rewardEvery}</b> 天，抽一次奖励`}</p>
+  </header>
+
+  <div class="seg2">
+    <button data-act="award-tab" data-view="punish" class="${isP ? "on" : ""}">该罚的</button>
+    <button data-act="award-tab" data-view="reward" class="${isP ? "" : "on"}">该赏的</button>
+  </div>
+
+  ${isP ? punishBody() : rewardBody()}`;
+}
+
+function punishBody(){
+  const total = totalViolations();
+  const pts = totalPoints();
+  const avail = availableDraws();
+  const pending = state.drawn.filter(p => !p.done);
+  const doneList = state.drawn.filter(p => p.done);
+  const heavy = maxMissStreak() >= 3;
+  const need = state.threshold - (pts % state.threshold || 0);
+  const ptsLine = total > 0 && (pts !== total || heavy)
+    ? `<p class="hint" style="margin:8px 0 0;font-size:11px">连击加重后共 <b style="color:var(--accent)">${pts}</b> 份${heavy ? " · 已进加重档" : ""}</p>`
+    : "";
+
+  const item = p => `
+    <div class="punish-item ${p.done ? "done" : ""}">
+      <button class="tick" data-act="${p.done ? "punish-undo" : "punish-done"}" data-id="${p.id}"
+        aria-label="${p.done ? "撤销" : "标记已执行"}">✓</button>
+      <span class="txt">${esc(p.text)}<span class="ts"> · ${
+        p.done ? (p.doneTs ? fmtShort(ymd(new Date(p.doneTs))) + " 还清" : "已还清") : "待执行"}</span></span>
+    </div>`;
+
+  return `
+  <div class="card hero">
+    <div class="num">${total}<small>次</small></div>
+    <div class="lab">累计违约</div>
+    ${ptsLine}
+    <div class="flex">
+      <span>可抽 <b>${avail}</b> 次</span>
+      <span>已抽 <b>${state.drawn.length}</b> 次</span>
+      <span>待还 <b>${pending.length}</b> 件</span>
+    </div>
+  </div>
+
+  <div class="card shieldcard">
+    <div class="grow">
+      <b>免罚卡 ×${shieldsAvailable()}</b>
+      <span>${shieldsAvailable() && total ? "用一张，抵掉最近的一次违约" : `连续达标 ${state.rewardEvery} 天能拿一张`}</span>
+    </div>
+    <button class="btn ghost small" data-act="use-shield" ${shieldsAvailable() && total ? "" : "disabled"}>用一张</button>
+  </div>
+
+  <button class="btn primary big" data-act="draw" ${avail ? "" : "disabled"}>抽 取 惩 罚</button>
+  <p class="hint">${avail
+    ? (heavy ? "他连断 " + maxMissStreak() + " 天了，这次从加重池里抽。" : "还有 " + avail + " 次机会，躲不掉的。")
+    : "再欠 " + need + " 份就能抽一次。"}</p>
+
+  <div class="sec-h"><h2>待执行</h2></div>
+  ${pending.map(item).join("") || `<p class="hint">没有欠着的惩罚。</p>`}
+
+  <div class="sec-h">
+    <h2>惩罚池</h2>
+    <button class="link" data-act="goto-settings">去修改</button>
+  </div>
+  <p class="poollabel">普通</p>
+  <div class="pool">${state.pool.map(p => `<span>${esc(p)}</span>`).join("")}</div>
+  <p class="poollabel">加重 · 连断 3 天以上</p>
+  <div class="pool">${state.heavyPool.map(p => `<span>${esc(p)}</span>`).join("")}</div>
+
+  ${doneList.length ? `
+  <div class="sec-h">
+    <h2>已还清 ${doneList.length} 件</h2>
+    <button class="link" data-act="toggle-drawn">${showDrawnAll ? "收起" : "展开"}</button>
+  </div>
+  ${showDrawnAll ? doneList.map(item).join("") : ""}` : ""}`;
+}
+
+function rewardBody(){
+  const s = streak();
+  const every = state.rewardEvery;
+  const next = (Math.floor(s / every) + 1) * every;
+  const pct = Math.round((s - Math.floor(s / every) * every) / every * 100);
+  const credits = availableRewards();
+  const pending = state.drawnRewards.filter(r => !r.done);
+  const doneList = state.drawnRewards.filter(r => r.done);
+
+  const item = r => `
+    <div class="punish-item ${r.done ? "done" : ""}">
+      <button class="tick" data-act="${r.done ? "reward-undo" : "reward-done"}" data-id="${r.id}"
+        aria-label="${r.done ? "撤销" : "标记已兑现"}">✓</button>
+      <span class="txt">${esc(r.text)}<span class="ts"> · ${
+        r.done ? (r.doneTs ? fmtShort(ymd(new Date(r.doneTs))) + " 兑现" : "已兑现") : "待兑现"}</span></span>
+    </div>`;
+
+  return `
+  <div class="card hero reward">
+    <div class="num">${s}<small>天</small></div>
+    <div class="lab">连续达标</div>
+    <div class="progress"><i style="width:${pct}%"></i></div>
+    <p class="hint" style="margin:8px 0 0;font-size:11px">${s === 0
+      ? `连续达标 ${every} 天，就能抽一次`
+      : `再坚持 ${next - s} 天，又能抽一次`}</p>
+    <div class="flex">
+      <span>可抽 <b>${credits}</b> 次</span>
+      <span>已兑现 <b>${doneList.length}</b> 次</span>
+      <span>免罚卡 <b>${shieldsAvailable()}</b> 张</span>
+    </div>
+  </div>
+
+  <button class="btn big reward" data-act="draw-reward" ${credits ? "" : "disabled"}>抽 取 奖 励</button>
+  <p class="hint">${credits ? "说到做到，这是应得的。" : `连续达标 ${every} 天，就能抽一次。`}</p>
+
+  <div class="sec-h"><h2>待兑现</h2></div>
+  ${pending.map(item).join("") || `<p class="hint">还没有待兑现的奖励。</p>`}
+
+  <div class="sec-h">
+    <h2>奖励池</h2>
+    <button class="link" data-act="goto-settings">去修改</button>
+  </div>
+  <div class="pool">${state.rewards.map(p => `<span>${esc(p)}</span>`).join("")}</div>
+
+  ${doneList.length ? `
+  <div class="sec-h">
+    <h2>已兑现 ${doneList.length} 件</h2>
+    <button class="link" data-act="toggle-reward-done">${showRewardDone ? "收起" : "展开"}</button>
+  </div>
+  ${showRewardDone ? doneList.map(item).join("") : ""}` : ""}`;
+}
+
+/* ---------- 周报 ---------- */
+function weeklyHTML(){
+  const start = currentWeekStart();
+  const r = weekReport(start);
+  const prev = weekReport(addDays(start, -7));
+  const hasPrev = prev.total > 0;
+  const diff = Math.round((r.rate - prev.rate) * 100);
+  const dayLabel = s => { const x = parseYmd(s); return (x.getMonth()+1) + "月" + x.getDate() + "日"; };
+  const no = weekNoOf(start);
+  const pct = Math.round(r.rate * 100);
+  const note = state.weekNotes[start] || "";
+  const compare = !hasPrev ? "" : diff === 0 ? " · 和上周一样" : ` · 比上周${diff > 0 ? "高" : "低"} ${Math.abs(diff)}%`;
+
+  /* 往期：最近 8 周里有过记录的都算，结过账的用当时的快照 */
+  const past = [];
+  for(let i = 1; i <= 8; i++){
+    const k = addDays(start, -7 * i);
+    if(addDays(k, 6) < state.startDate) break;
+    const live = weekReport(k);
+    if(!live.total) continue;
+    const snap = state.weeks[k];
+    past.push({
+      key: k,
+      weekNo: weekNoOf(k),
+      rate: snap ? Number(snap.rate) || 0 : live.rate,
+      points: snap ? Number(snap.points) || 0 : live.points,
+      note: (snap && snap.note) || state.weekNotes[k] || "",
+      settled: !!snap
+    });
+  }
+
+  const taskRows = r.perTask.map(t => {
+    const p = t.total ? Math.round(t.done / t.total * 100) : 0;
+    const full = t.total > 0 && t.done === t.total;
+    return `<div class="wkrow">
+        <span class="wke">${esc(t.emoji)}</span>
+        <span class="wkn">${esc(t.name)}</span>
+        <span class="wkv">${t.done}/${t.total} 天</span>
+      </div>
+      <div class="wkbar"><i style="width:${p}%;background:${full ? "var(--sage)" : "var(--accent)"}"></i></div>`;
+  }).join("");
+
+  const pastRows = past.map(w => {
+    const p = Math.round(w.rate * 100);
+    const nt = w.note ? String(w.note).slice(0, 26) : "";
+    return `<div class="row">
+      <span class="grow"><b>${dayLabel(w.key)} – ${dayLabel(addDays(w.key, 6))}</b>
+        <span>${p}% · 欠 ${w.points} 份${nt ? " · " + esc(nt) : ""}</span></span>
+      <span class="tag">${w.settled ? "已结" : ""}</span>
+    </div>`;
+  }).join("");
+
+  return `
+  <header class="top">
+    <div class="kicker">周报 · 第 ${no} 周</div>
+    <h1>${r.settled ? "这周的账，记下了" : "这一周，过得怎么样"}</h1>
+    <p class="sub">${dayLabel(start)} – ${dayLabel(r.end)}${compare}</p>
+  </header>
+
+  <div class="card hero">
+    <div class="num">${pct}<small>%</small></div>
+    <div class="lab">本周完成率 · ${r.done}/${r.total} 项次</div>
+    <div class="progress"><i style="width:${pct}%"></i></div>
+    <div class="flex">
+      <span>全勤 <b>${r.perfect}</b>/${r.elapsed} 天</span>
+      <span>违约 <b>${r.violations}</b> 次</span>
+      <span>欠 <b>${r.points}</b> 份</span>
+    </div>
+  </div>
+
+  <p class="hint left" style="margin:-2px 2px 16px">${esc(weekComment(r))}</p>
+
+  <div class="card">
+    <h3>每项完成情况</h3>
+    ${taskRows || `<p class="hint">这周还没有记录。</p>`}
+  </div>
+
+  <div class="card">
+    <h3>本周账单</h3>
+    <div class="row">
+      <span class="grow"><b>违约</b><span>${r.violations} 次 · 共 ${r.points} 份</span></span>
+      <span class="tag ${r.points ? "warn" : ""}">${r.points ? "还欠着" : "干净"}</span>
+    </div>
+    <div class="row"><span class="grow"><b>抽了惩罚</b><span>${r.punish} 件</span></span></div>
+    <div class="row"><span class="grow"><b>抽了奖励</b><span>${r.reward} 件</span></span></div>
+    ${r.points > 0 && availableDraws() ? `<button class="btn ghost small" style="margin-top:12px" data-act="goto-award">去抽欠的（${availableDraws()} 次）</button>` : ""}
+  </div>
+
+  <div class="card">
+    <h3>一句话总结</h3>
+    <textarea data-set="weekNote" data-week="${start}" placeholder="这周最想说的，或者下周想改的一件事…" style="min-height:96px">${esc(note)}</textarea>
+    <button class="btn ${r.settled ? "ghost" : "primary"} small" style="margin-top:12px" data-act="settle">${r.settled ? "更新结算" : "结算这一周"}</button>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px">
+      <span class="hint" style="margin:0;font-size:11px">${r.settled && r.ts
+        ? "上次结算：" + fmtShort(ymd(new Date(r.ts))) + " " + hhmm(new Date(r.ts))
+        : "周日晚结算最合适"}</span>
+      <button class="link" data-act="copy-week">复制小结</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>可以聊聊</h3>
+    <div class="q">1. 这周哪一项最难坚持？目标要不要调低一点？</div>
+    <div class="q">2. 有没有哪次是客观原因（加班、生病）？下次记得请假。</div>
+    <div class="q">3. 下周想保持什么、改什么？</div>
+  </div>
+
+  ${past.length ? `<div class="card"><h3>往期</h3>${pastRows}</div>` : ""}`;
+}
+
+/* ---------- 设置 ---------- */
+const EMOJIS = ["☀️","💧","🏃","🌙","📖","🥗","🧘","💊","🦷","📵","🛏️","💌","🎯","🍎","🚶","✍️","🧹","🎸"];
+
+function settingsHTML(){
+  const rows = state.tasks.filter(t => !t.deletedAt).map(t => `
+    <div class="taskline">
+      <span class="emoji" style="width:32px;height:32px;font-size:16px">${esc(t.emoji)}</span>
+      <span class="n">
+        <b>${esc(t.name)}</b>
+        <span>${t.type === "number" ? t.target + t.unit + " · 每次 +" + t.step + " · " : "打卡 · "}${t.due} 前</span>
+      </span>
+      <button class="mini" data-act="task-edit" data-id="${t.id}">编辑</button>
+      <button class="mini warn" data-act="task-del" data-id="${t.id}">删除</button>
+    </div>`).join("");
+
+  const pauseRows = state.pauses.filter(p => !p.deletedAt).slice().sort((a,b) => a.from.localeCompare(b.from)).map(p => `
+    <div class="taskline">
+      <span class="emoji" style="width:32px;height:32px;font-size:15px">🌴</span>
+      <span class="n">
+        <b>${fmtShort(p.from)}${p.from === p.to ? "" : " – " + fmtShort(p.to)}</b>
+        <span>${esc(p.reason)}</span>
+      </span>
+      <button class="mini warn" data-act="pause-del" data-id="${p.id}">删除</button>
+    </div>`).join("");
+
+  const syncStatus = syncBusy
+    ? "正在同步…"
+    : syncErr
+      ? "上次出错：" + syncErr
+      : syncCfg.lastSync
+        ? "已连接 · 最后同步 " + hhmm(new Date(syncCfg.lastSync))
+        : (syncReady() ? "还没同步过" : "未连接");
+
+  return `
+  <header class="top">
+    <div class="kicker">设置</div>
+    <h1>规矩定在这儿</h1>
+    <p class="sub">改完自动保存</p>
+  </header>
+
+  <div class="card">
+    <h3>称呼</h3>
+    <div class="field">
+      <label for="f-me">我是</label>
+      <input type="text" id="f-me" data-set="me" value="${esc(state.me)}" maxlength="12">
+    </div>
+    <div class="field">
+      <label for="f-partner">对象是</label>
+      <input type="text" id="f-partner" data-set="partner" value="${esc(state.partner)}" maxlength="12">
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>每日任务</h3>
+    ${rows || `<p class="hint">还没有任务。</p>`}
+    <button class="btn ghost small" style="margin-top:12px" data-act="task-new">+ 新建一条任务</button>
+  </div>
+
+  <div class="card">
+    <h3>基本要求</h3>
+    <p class="hint left" style="margin:0 0 10px">不用每天打勾，只是给彼此看的底线。会显示在「今日」最下面。</p>
+    <textarea id="f-rules" data-set="rules" style="min-height:120px">${esc(state.rules.join("\n"))}</textarea>
+  </div>
+
+  <div class="card">
+    <h3>违约与加重</h3>
+    <div class="field">
+      <label for="f-th">每几份违约抽一次</label>
+      <input type="number" id="f-th" data-set="threshold" value="${state.threshold}" min="1" max="30">
+    </div>
+    <label class="flabel" for="f-mul">连击倍数</label>
+    <input type="text" id="f-mul" data-set="multipliers" value="${state.multipliers.join(",")}" placeholder="1,2,3">
+    <p class="hint left" style="margin:8px 0 0">连着第 1 天没做到算 1 份，第 2 天 2 份，第 3 天及以后 3 份。想更狠可以写 1,2,4，超出就用最后一个。</p>
+  </div>
+
+  <div class="card">
+    <h3>惩罚池</h3>
+    <label class="flabel" for="f-pool">普通（一行一个）</label>
+    <textarea id="f-pool" data-set="pool">${esc(state.pool.join("\n"))}</textarea>
+    <label class="flabel" for="f-heavy">加重 · 连断 3 天以上从这里抽</label>
+    <textarea id="f-heavy" data-set="heavyPool">${esc(state.heavyPool.join("\n"))}</textarea>
+  </div>
+
+  <div class="card">
+    <h3>奖励</h3>
+    <div class="field">
+      <label for="f-every">连续达标每几天奖励一次</label>
+      <input type="number" id="f-every" data-set="rewardEvery" value="${state.rewardEvery}" min="1" max="60">
+    </div>
+    <label class="flabel" for="f-rewards">奖励池（一行一个）</label>
+    <textarea id="f-rewards" data-set="rewards">${esc(state.rewards.join("\n"))}</textarea>
+    <p class="hint left" style="margin:8px 0 0">每达成一次：抽 1 次奖励 + 得 1 张免罚卡。</p>
+  </div>
+
+  <div class="card">
+    <h3>请假</h3>
+    ${pauseRows || `<p class="hint left">还没有请假记录。生病、出差的那几天，可以用这个冻住。</p>`}
+    <button class="btn ghost small" style="margin-top:12px" data-act="pause-new">+ 请假（生病、出差）</button>
+  </div>
+
+  <div class="card">
+    <h3>两台手机同步</h3>
+    <p class="hint left" style="margin:0 0 12px">两边填同一个房间号，看到的就是同一份数据。房间号就是钥匙，别乱发。</p>
+    <div class="field">
+      <label for="s-mode">服务</label>
+      <select id="s-mode" data-set="syncMode">
+        <option value="supabase" ${syncCfg.mode === "supabase" ? "selected" : ""}>Supabase</option>
+        <option value="custom" ${syncCfg.mode === "custom" ? "selected" : ""}>自建服务器</option>
+      </select>
+    </div>
+    <label class="flabel" for="s-url">服务地址</label>
+    <input type="text" id="s-url" data-set="syncUrl" value="${esc(syncCfg.url)}" placeholder="${syncCfg.mode === "supabase" ? "https://xxxx.supabase.co" : "http://192.168.1.10:8787"}" autocapitalize="off" spellcheck="false">
+    <label class="flabel" for="s-key">密钥${syncCfg.mode === "supabase" ? "（Supabase anon key）" : "（自建服务器可留空）"}</label>
+    <input type="text" id="s-key" data-set="syncKey" value="${esc(syncCfg.key)}" placeholder="eyJhbGciOi..." autocapitalize="off" spellcheck="false">
+    <label class="flabel" for="s-room">房间号（两台手机填一样的）</label>
+    <div style="display:flex;gap:8px;align-items:center">
+      <input type="text" id="s-room" data-set="syncRoom" value="${esc(syncCfg.room)}" placeholder="点右边生成一个" autocapitalize="off" spellcheck="false">
+      <button class="chip" data-act="gen-room" style="flex:none;white-space:nowrap">生成</button>
+    </div>
+    <button class="btn primary small" style="margin-top:14px" data-act="sync-now">${syncCfg.lastSync ? "立即同步" : "连接并同步"}</button>
+    ${syncCfg.room ? `<button class="btn ghost small" style="margin-top:8px" data-act="sync-off">断开同步</button>` : ""}
+    <p class="hint left" style="margin:12px 0 0;font-size:11px">${syncStatus}</p>
+    ${syncCfg.room ? `<button class="link" data-act="copy-room" style="margin-top:8px">复制房间号</button>` : ""}
+    <p class="hint left" style="margin:10px 0 0;font-size:11px">没有加密，房间号就是唯一的钥匙；在意隐私就用自建服务器。</p>
+  </div>
+
+  <div class="card">
+    <h3>数据</h3>
+    <p class="hint" style="text-align:left;margin:0 0 12px">记录只保存在这台设备的浏览器里。换手机或清缓存前，先导出一份。</p>
+    <button class="btn ghost small" data-act="export">导出备份（.json）</button>
+    <button class="btn ghost small" data-act="import">从备份导入</button>
+    <button class="btn danger small" data-act="reset">清空所有记录</button>
+  </div>
+
+  <p class="hint">约束小账本 · 两个人之间的约定<br>数据不上传，谁也看不见，除了你们俩。</p>`;
+}
+
+/* =========================================================
+   五、动作
+   ========================================================= */
+function toggleTask(id){
+  const t = state.tasks.find(x => x.id === id);
+  if(!t) return;
+  const d = todayStr();
+  state.logs[d] = state.logs[d] || {};
+  const rec = state.logs[d][id] = state.logs[d][id] || {};
+
+  if(t.type === "number"){
+    const cur = Number(rec.value || 0);
+    rec.value = cur >= t.target ? 0 : t.target;
+  }else{
+    rec.done = !rec.done;
+  }
+  rec.ts = Date.now();
+  celebrateIfNeeded();
+  save();
+}
+
+function addAmount(id, amt){
+  const t = state.tasks.find(x => x.id === id);
+  if(!t || !amt) return;
+  const d = todayStr();
+  state.logs[d] = state.logs[d] || {};
+  const rec = state.logs[d][id] = state.logs[d][id] || {};
+  rec.value = Math.min(99999, Math.max(0, Number(rec.value || 0) + amt));
+  rec.ts = Date.now();
+  if(navigator.vibrate) navigator.vibrate(8);
+  celebrateIfNeeded();
+  save();
+}
+
+function celebrateIfNeeded(){
+  const d = todayStr();
+  if(allDone(d) && state.lastCelebrated !== d){
+    state.lastCelebrated = d;
+    confetti();
+    toast("今天的都做到啦，奖励一个抱抱 🎉");
+  }
+}
+
+function toast(msg){
+  const el = $("#toast");
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => el.classList.remove("show"), 2200);
+}
+
+function confetti(){
+  const colors = ["#BE5539","#5C7D63","#B08542","#D9A05B","#8C6A8E","#C98A63"];
+  for(let i = 0; i < 26; i++){
+    const s = document.createElement("i");
+    s.className = "confetti";
+    s.style.left = (6 + Math.random() * 88) + "%";
+    s.style.background = colors[i % colors.length];
+    s.style.animationDelay = (Math.random() * .35).toFixed(2) + "s";
+    s.style.animationDuration = (1.4 + Math.random() * .8).toFixed(2) + "s";
+    document.body.appendChild(s);
+    setTimeout(() => s.remove(), 2600);
+  }
+}
+
+/* ---------- 弹窗基础 ---------- */
+function openOverlay(inner, onClose){
+  const ov = document.createElement("div");
+  ov.className = "overlay";
+  ov.innerHTML = `<div class="modal" role="dialog" aria-modal="true">${inner}</div>`;
+  document.body.appendChild(ov);
+  const onKey = e => { if(e.key === "Escape") close(); };
+  const close = () => {
+    ov.remove();
+    document.removeEventListener("keydown", onKey);
+    if(onClose) onClose();
+  };
+  document.addEventListener("keydown", onKey);
+  ov.addEventListener("click", e => { if(e.target === ov) close(); });
+  return { ov, close };
+}
+
+/* ---------- 自定义数值 ---------- */
+function openValueModal(id){
+  const t = state.tasks.find(x => x.id === id);
+  if(!t) return;
+  const d = todayStr();
+  const rec = logOf(d, id) || {};
+  const cur = Number(rec.value || 0);
+  const { ov, close } = openOverlay(`
+    <h3>${esc(t.emoji)} ${esc(t.name)}</h3>
+    <p class="desc">目标 ${t.target}${esc(t.unit)}，现在已经记了 ${cur}${esc(t.unit)}。</p>
+    <label class="flabel">已完成的量（${esc(t.unit) || "数值"}）</label>
+    <input type="number" id="v-input" value="${cur}" min="0" step="${t.step || 1}" inputmode="numeric">
+    <div class="actions">
+      <button class="btn ghost" id="v-cancel">取消</button>
+      <button class="btn" id="v-ok">记下</button>
+    </div>`);
+  const input = $("#v-input", ov);
+  input.focus(); input.select();
+  $("#v-cancel", ov).addEventListener("click", close);
+  $("#v-ok", ov).addEventListener("click", () => {
+    const v = Math.max(0, Math.min(99999, Number(input.value) || 0));
+    state.logs[d] = state.logs[d] || {};
+    const r = state.logs[d][id] = state.logs[d][id] || {};
+    r.value = v; r.ts = Date.now();
+    close();
+    celebrateIfNeeded();
+    save();
+  });
+  input.addEventListener("keydown", e => { if(e.key === "Enter") $("#v-ok", ov).click(); });
+}
+
+/* ---------- 补记违约 ---------- */
+function openManualModal(date){
+  const { ov, close } = openOverlay(`
+    <h3>补记一次违约</h3>
+    <p class="desc">有些事不在任务清单里，但说好了没做到，就记在这儿。</p>
+    <label class="flabel">日期</label>
+    <input type="date" id="m-date" value="${date || todayStr()}" max="${todayStr()}">
+    <label class="flabel">原因</label>
+    <input type="text" id="m-reason" placeholder="例如：说了十点回家，十一点才到" maxlength="60">
+    <div class="actions">
+      <button class="btn ghost" id="m-cancel">取消</button>
+      <button class="btn" id="m-ok">记一笔</button>
+    </div>`);
+  const reason = $("#m-reason", ov);
+  reason.focus();
+  $("#m-cancel", ov).addEventListener("click", close);
+  $("#m-ok", ov).addEventListener("click", () => {
+    const d = $("#m-date", ov).value || todayStr();
+    const r = reason.value.trim() || "没有做到答应的事";
+    state.manual.push({ id: uid(), date: d, reason: r.slice(0, 60), ts: Date.now() });
+    if(d < state.startDate) state.startDate = d;
+    close();
+    selectedDay = d;
+    save();
+    toast("记下了，欠一次");
+  });
+  reason.addEventListener("keydown", e => { if(e.key === "Enter") $("#m-ok", ov).click(); });
+}
+
+/* ---------- 请假 ---------- */
+function openPauseModal(){
+  const { ov, close } = openOverlay(`
+    <h3>请假</h3>
+    <p class="desc">生病、出差、回家……这几天不记违约，连续达标会冻住，不涨也不断。</p>
+    <div class="grid2">
+      <div>
+        <label class="flabel">从</label>
+        <input type="date" id="p-from" value="${todayStr()}">
+      </div>
+      <div>
+        <label class="flabel">到</label>
+        <input type="date" id="p-to" value="${todayStr()}">
+      </div>
+    </div>
+    <label class="flabel">原因</label>
+    <input type="text" id="p-reason" placeholder="例如：出差" maxlength="40">
+    <div class="actions">
+      <button class="btn ghost" id="p-cancel">取消</button>
+      <button class="btn" id="p-ok">准假</button>
+    </div>`);
+  const reason = $("#p-reason", ov);
+  reason.focus();
+  $("#p-cancel", ov).addEventListener("click", close);
+  $("#p-ok", ov).addEventListener("click", () => {
+    let from = $("#p-from", ov).value || todayStr();
+    let to = $("#p-to", ov).value || from;
+    if(to < from){ const t = from; from = to; to = t; }
+    state.pauses.push({ id: uid(), from, to, reason: (reason.value.trim() || "请假").slice(0, 40), ts: Date.now(), deletedAt: 0 });
+    if(from < state.startDate) state.startDate = from;
+    close();
+    save();
+    toast(from === to ? "准假了，这天不算违约" : "准假了，这几天都不算违约");
+  });
+}
+
+function deletePause(id){
+  const p = state.pauses.find(x => x.id === id);
+  if(!p) return;
+  p.deletedAt = Date.now();        // 留个墓碑，避免同步时被对方“复活”
+  save();
+  toast("请假记录删掉了");
+}
+
+/* ---------- 免罚卡 ---------- */
+function useShield(){
+  if(shieldsAvailable() <= 0){ toast("还没有免罚卡"); return; }
+  const active = activeViolations();
+  if(!active.length){ toast("现在没有可以抵的违约"); return; }
+  const target = active[0];
+  const { ov, close } = openOverlay(`
+    <h3>用一张免罚卡？</h3>
+    <p class="desc">会抵掉最近的一次违约：<b>${fmtShort(target.date)} · ${esc(target.text)}</b>${
+      target.weight > 1 ? "（本来算 ×" + target.weight + "）" : ""}</p>
+    <div class="actions">
+      <button class="btn ghost" id="s-cancel">留着</button>
+      <button class="btn" id="s-ok">抵掉</button>
+    </div>`);
+  $("#s-cancel", ov).addEventListener("click", close);
+  $("#s-ok", ov).addEventListener("click", () => {
+    state.forgiven[target.key] = Date.now();
+    state.shieldsUsed += 1;
+    close();
+    save();
+    toast("抵掉了，这次不记");
+  });
+}
+
+/* ---------- 任务编辑 ---------- */
+function openTaskModal(id){
+  const editing = id ? state.tasks.find(t => t.id === id) : null;
+  const t = editing || { emoji:"☀️", name:"", type:"check", target:"", unit:"", step:"", due:"22:00" };
+  let type = t.type;
+  let emoji = t.emoji;
+
+  const { ov, close } = openOverlay(`
+    <h3>${editing ? "编辑任务" : "新建任务"}</h3>
+    <p class="desc">截止时间过了还没完成，就会自动记一次违约。</p>
+    <label class="flabel">图标</label>
+    <div class="emojis" id="f-emojis">
+      ${EMOJIS.map(e => `<button type="button" data-emoji="${e}" class="${e === emoji ? "on" : ""}">${e}</button>`).join("")}
+    </div>
+    <label class="flabel">任务名称</label>
+    <input type="text" id="f-name" value="${esc(t.name)}" placeholder="例如：说早安" maxlength="24">
+    <label class="flabel">类型</label>
+    <div class="seg" id="f-seg">
+      <button type="button" data-type="check" class="${type === "check" ? "on" : ""}">打卡</button>
+      <button type="button" data-type="number" class="${type === "number" ? "on" : ""}">数字目标</button>
+    </div>
+    <div id="f-num" style="display:${type === "number" ? "block" : "none"}">
+      <div class="grid2">
+        <div>
+          <label class="flabel">目标数量</label>
+          <input type="number" id="f-target" value="${t.target || ""}" placeholder="2000" min="1" inputmode="numeric">
+        </div>
+        <div>
+          <label class="flabel">单位</label>
+          <input type="text" id="f-unit" value="${esc(t.unit || "")}" placeholder="ml" maxlength="6">
+        </div>
+      </div>
+      <label class="flabel">每次快捷加多少</label>
+      <input type="number" id="f-step" value="${t.step || ""}" placeholder="250" min="1" inputmode="numeric">
+    </div>
+    <label class="flabel">截止时间</label>
+    <input type="time" id="f-due" value="${t.due || "23:59"}">
+    <div class="actions">
+      <button class="btn ghost" id="f-cancel">取消</button>
+      <button class="btn" id="f-ok">${editing ? "保存" : "加上这条"}</button>
+    </div>`);
+
+  $("#f-emojis", ov).addEventListener("click", e => {
+    const b = e.target.closest("[data-emoji]");
+    if(!b) return;
+    emoji = b.dataset.emoji;
+    ov.querySelectorAll("[data-emoji]").forEach(x => x.classList.toggle("on", x.dataset.emoji === emoji));
+  });
+  $("#f-seg", ov).addEventListener("click", e => {
+    const b = e.target.closest("[data-type]");
+    if(!b) return;
+    type = b.dataset.type;
+    ov.querySelectorAll("[data-type]").forEach(x => x.classList.toggle("on", x.dataset.type === type));
+    $("#f-num", ov).style.display = type === "number" ? "block" : "none";
+  });
+  $("#f-cancel", ov).addEventListener("click", close);
+  $("#f-ok", ov).addEventListener("click", () => {
+    const name = $("#f-name", ov).value.trim();
+    if(!name){ toast("先给任务起个名字"); return; }
+    const due = $("#f-due", ov).value || "23:59";
+    const target = Math.max(1, Number($("#f-target", ov).value) || 0);
+    if(type === "number" && !$("#f-target", ov).value.trim()){ toast("数字任务要填目标数量"); return; }
+    const payload = {
+      emoji: emoji,
+      name: name,
+      type: type,
+      due: due,
+      target: type === "number" ? target : 0,
+      unit: type === "number" ? ($("#f-unit", ov).value.trim() || "") : "",
+      step: type === "number" ? Math.max(1, Number($("#f-step", ov).value) || 1) : 0
+    };
+    if(editing){
+      Object.assign(editing, payload);
+      editing.updatedAt = Date.now();
+    }else{
+      state.tasks.push(Object.assign({ id:"t" + uid(), createdAt: todayStr(), createdTs: Date.now(), updatedAt: Date.now() }, payload));
+    }
+    close();
+    save();
+    toast(editing ? "改好了" : "加上了");
+  });
+}
+
+function deleteTask(id){
+  const t = state.tasks.find(x => x.id === id);
+  if(!t) return;
+  const { ov, close } = openOverlay(`
+    <h3>删掉「${esc(t.name)}」？</h3>
+    <p class="desc">历史记录里这一项也会一起消失，违约次数会重新计算。</p>
+    <div class="actions">
+      <button class="btn ghost" id="d-cancel">先留着</button>
+      <button class="btn danger" id="d-ok">删除</button>
+    </div>`);
+  $("#d-cancel", ov).addEventListener("click", close);
+  $("#d-ok", ov).addEventListener("click", () => {
+    t.updatedAt = Date.now();
+    t.deletedAt = Date.now();      // 留个墓碑，同步时才知道是删了
+    close(); save(); toast("删掉了");
+  });
+}
+
+/* ---------- 抽惩罚 ---------- */
+function startDraw(){
+  const avail = availableDraws();
+  if(!avail){ toast("还抽不了，再攒几次违约"); return; }
+
+  const heavy = maxMissStreak() >= 3 && state.heavyPool.length > 0;
+  const pool = heavy ? state.heavyPool : (state.pool.length ? state.pool : DEFAULT_POOL);
+  let pick = pool[Math.floor(Math.random() * pool.length)];
+  const last = state.drawn.length ? state.drawn[state.drawn.length - 1].text : null;
+  let guard = 0;
+  while(pick === last && pool.length > 1 && guard++ < 30){
+    pick = pool[Math.floor(Math.random() * pool.length)];
+  }
+
+  state.drawn.push({ id: uid(), text: pick, ts: Date.now(), done: false, doneTs: null });
+  persist();
+  showDrawOverlay(pick, pool, { label: heavy ? "本次惩罚 · 加重" : "本次惩罚", ok: "认 罚" });
+  render();
+}
+
+function startRewardDraw(){
+  if(availableRewards() <= 0){ toast("还没有奖励机会，先连续达标"); return; }
+
+  const pool = state.rewards.length ? state.rewards : DEFAULT_REWARDS;
+  let pick = pool[Math.floor(Math.random() * pool.length)];
+  const last = state.drawnRewards.length ? state.drawnRewards[state.drawnRewards.length - 1].text : null;
+  let guard = 0;
+  while(pick === last && pool.length > 1 && guard++ < 30){
+    pick = pool[Math.floor(Math.random() * pool.length)];
+  }
+
+  state.drawnRewards.push({ id: uid(), text: pick, ts: Date.now(), done: false, doneTs: null });
+  persist();
+  showDrawOverlay(pick, pool, { reward: true, label: "本次奖励", ok: "收 下" });
+  render();
+}
+
+function showDrawOverlay(finalText, pool, opts){
+  opts = opts || {};
+  const { ov, close } = openOverlay(`
+    <div class="drawbox ${opts.reward ? "reward" : ""}">
+      <div class="kicker">${opts.label || "本次惩罚"}</div>
+      <div class="drawtext" id="d-text">…</div>
+      <div style="height:18px"></div>
+      <button class="btn ${opts.reward ? "reward" : ""}" id="d-ok" disabled>${opts.ok || "认 罚"}</button>
+    </div>`);
+  const txt = $("#d-text", ov);
+  const btn = $("#d-ok", ov);
+  let i = 0;
+  const iv = setInterval(() => {
+    txt.textContent = pool[(i++) % pool.length] || finalText;
+  }, 72);
+
+  setTimeout(() => {
+    clearInterval(iv);
+    txt.textContent = finalText;
+    txt.classList.add("settle");
+    btn.disabled = false;
+    if(navigator.vibrate) navigator.vibrate([20, 40, 30]);
+    btn.focus({ preventScroll: true });
+  }, 1150);
+
+  btn.addEventListener("click", close);
+}
+
+/* ---------- 复制小结 ---------- */
+function copySummary(){
+  const d = todayStr();
+  const tasks = tasksOn(d);
+  const done = tasks.filter(t => isDone(d, t));
+  const lines = [];
+  lines.push(`${state.partner} ${fmtShort(d)}的打卡：${done.length}/${tasks.length} 完成`);
+  tasks.forEach(t => {
+    const rec = logOf(d, t.id) || {};
+    const ok = isDone(d, t);
+    const detail = t.type === "number" ? `（${Number(rec.value || 0)}/${t.target}${t.unit}）` : "";
+    lines.push(`${ok ? "✅" : "❌"} ${t.name}${detail}`);
+  });
+  const v = totalViolations();
+  const pts = totalPoints();
+  if(v) lines.push(`累计违约 ${v} 次${pts > v ? "（加重后 " + pts + " 份）" : ""}`);
+  const sh = shieldsAvailable();
+  if(sh) lines.push(`手上还有 ${sh} 张免罚卡`);
+  const text = lines.join("\n");
+
+  const done_ = () => toast("已经复制，发给他吧");
+  copyText(text, done_);
+}
+function copyText(text, cb){
+  const ok = typeof cb === "function" ? cb : () => toast("复制好了");
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(ok, () => fallbackCopy(text, ok));
+  }else{
+    fallbackCopy(text, ok);
+  }
+}
+function fallbackCopy(text, cb){
+  const ta = document.createElement("textarea");
+  ta.value = text;
+  ta.style.position = "fixed";
+  ta.style.opacity = "0";
+  document.body.appendChild(ta);
+  ta.select();
+  try{ document.execCommand("copy"); cb(); }
+  catch(e){ toast("复制失败，长按手动选择吧"); }
+  ta.remove();
+}
+
+/* ---------- 周结算 ---------- */
+function settleWeek(){
+  const start = currentWeekStart();
+  const r = weekReport(start);
+  const note = (state.weekNotes[start] || "").trim().slice(0, 300);
+  state.weeks[start] = Object.assign({}, r, { ts: Date.now(), note: note, settled: true });
+  state.weekNotes[start] = note;
+  persist();
+  render();
+  if(r.points > 0){
+    toast(`这周欠 ${r.points} 份，记得去抽`);
+  }else{
+    confetti();
+    toast("这周没欠账，漂亮");
+  }
+}
+
+function copyWeek(){
+  const start = currentWeekStart();
+  const r = weekReport(start);
+  const note = (state.weekNotes[start] || "").trim();
+  const dayLabel = s => { const x = parseYmd(s); return (x.getMonth()+1) + "月" + x.getDate() + "日"; };
+  const lines = [
+    `${state.partner} 第 ${weekNoOf(start)} 周（${dayLabel(start)}–${dayLabel(r.end)}）`,
+    `完成率 ${Math.round(r.rate * 100)}%（${r.done}/${r.total} 项次）`,
+    `全勤 ${r.perfect}/${r.elapsed} 天`,
+    `违约 ${r.violations} 次，共 ${r.points} 份`,
+    r.worst && r.rate < 1 ? `最弱：${r.worst.name} ${r.worst.done}/${r.worst.total} 天` : "",
+    r.punish ? `本周抽了 ${r.punish} 件惩罚` : "",
+    r.reward ? `本周抽了 ${r.reward} 件奖励` : "",
+    note ? `总结：${note}` : ""
+  ].filter(Boolean);
+  copyText(lines.join("\n"), () => toast("复制好了，发给他吧"));
+}
+
+/* ---------- 导入导出 ---------- */
+function exportData(){
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type:"application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "约束小账本-" + todayStr() + ".json";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  toast("备份已导出");
+}
+
+function importData(file){
+  const reader = new FileReader();
+  reader.onload = () => {
+    try{
+      const data = JSON.parse(String(reader.result));
+      if(!data || !Array.isArray(data.tasks)) throw new Error("bad");
+      state = normalize(data);
+      persist();
+      scheduleSync();
+      render();
+      toast("导入成功");
+    }catch(e){
+      toast("这个文件读不出来");
+    }
+  };
+  reader.readAsText(file);
+}
+
+function resetAll(){
+  const { ov, close } = openOverlay(`
+    <h3>清空所有记录？</h3>
+    <p class="desc">任务、打卡、违约、惩罚、奖励、请假、基本要求都会删掉，回到刚打开时的样子。这一步没法撤销。</p>
+    <div class="actions">
+      <button class="btn ghost" id="r-cancel">再想想</button>
+      <button class="btn danger" id="r-ok">清空</button>
+    </div>`);
+  $("#r-cancel", ov).addEventListener("click", close);
+  $("#r-ok", ov).addEventListener("click", () => {
+    state = defaultState();
+    persist();
+    lastPushed = "";
+    selectedDay = todayStr();
+    close(); scheduleSync(); render(); toast("都清空了，重新开始");
+  });
+}
+
+/* =========================================================
+   六、事件绑定
+   ========================================================= */
+document.getElementById("view").addEventListener("click", e => {
+  const el = e.target.closest("[data-act]");
+  if(!el || el.disabled) return;
+  const id = el.dataset.id;
+  switch(el.dataset.act){
+    case "toggle":      toggleTask(id); break;
+    case "add":         addAmount(id, Number(el.dataset.amt)); break;
+    case "custom":      openValueModal(id); break;
+    case "day":         selectedDay = el.dataset.date; render(); break;
+    case "manual":      openManualModal(el.dataset.date || todayStr()); break;
+    case "copy":        copySummary(); break;
+    case "draw":        startDraw(); break;
+    case "draw-reward": startRewardDraw(); break;
+    case "award-tab":   awardTab = el.dataset.view; render(); break;
+    case "use-shield":  useShield(); break;
+    case "punish-done": markPunish(id, true); break;
+    case "punish-undo": markPunish(id, false); break;
+    case "reward-done": markReward(id, true); break;
+    case "reward-undo": markReward(id, false); break;
+    case "pause-new":   openPauseModal(); break;
+    case "pause-del":   deletePause(id); break;
+    case "toggle-drawn":showDrawnAll = !showDrawnAll; render(); break;
+    case "toggle-reward-done": showRewardDone = !showRewardDone; render(); break;
+    case "task-new":    openTaskModal(null); break;
+    case "task-edit":   openTaskModal(id); break;
+    case "task-del":    deleteTask(id); break;
+    case "export":      exportData(); break;
+    case "import":      $("#importFile").click(); break;
+    case "reset":       resetAll(); break;
+    case "goto-settings": tab = "settings"; window.scrollTo(0, 0); render(); break;
+    case "goto-award":  tab = "punish"; awardTab = "punish"; window.scrollTo(0, 0); render(); break;
+    case "goto-week":   tab = "week"; window.scrollTo(0, 0); render(); break;
+    case "settle":      settleWeek(); break;
+    case "copy-week":   copyWeek(); break;
+    case "gen-room":
+      syncCfg.room = newRoomCode();
+      saveSyncCfg();
+      render();
+      toast("生成好了，发给他吧");
+      break;
+    case "sync-now":
+      if(!syncBase()){ toast("先填服务地址"); break; }
+      if(!syncCfg.room){ syncCfg.room = newRoomCode(); saveSyncCfg(); }
+      if(syncCfg.mode === "supabase" && !syncCfg.key){ toast("Supabase 还要填 anon key"); break; }
+      render();
+      startSyncLoop();
+      syncNow(true);
+      break;
+    case "sync-off":
+      syncCfg = Object.assign(defaultSyncCfg(), { mode: syncCfg.mode });
+      saveSyncCfg();
+      lastPushed = "";
+      render();
+      toast("已断开，本地数据还在");
+      break;
+    case "copy-room":
+      copyText(syncCfg.room, () => toast("房间号复制好了"));
+      break;
+  }
+});
+
+document.getElementById("view").addEventListener("change", e => {
+  const el = e.target.closest("[data-set]");
+  if(!el) return;
+  const key = el.dataset.set;
+  if(key === "me" || key === "partner"){
+    state[key] = el.value.trim() || (key === "me" ? "我" : "宝宝");
+    state.settingsTs = Date.now();
+  }else if(key === "threshold"){
+    state.threshold = Math.min(30, Math.max(1, Number(el.value) || 3));
+    state.settingsTs = Date.now();
+    el.value = state.threshold;
+  }else if(key === "rewardEvery"){
+    state.rewardEvery = Math.min(60, Math.max(1, Math.round(Number(el.value) || 7)));
+    state.settingsTs = Date.now();
+    el.value = state.rewardEvery;
+  }else if(key === "multipliers"){
+    const arr = parseMultipliers(el.value);
+    state.multipliers = arr;
+    state.settingsTs = Date.now();
+    el.value = arr.join(",");
+  }else if(key === "pool" || key === "heavyPool" || key === "rewards"){
+    const list = el.value.split("\n").map(x => x.trim()).filter(Boolean).slice(0, 40);
+    if(list.length){ state[key] = list; state.listsTs = Date.now(); }
+  }else if(key === "rules"){
+    state.rules = el.value.split("\n").map(x => x.trim()).filter(Boolean).slice(0, 20);
+    state.listsTs = Date.now();
+  }else if(key === "weekNote"){
+    const wk = el.dataset.week;
+    const v = el.value.trim().slice(0, 300);
+    if(wk){
+      if(v){ state.weekNotes[wk] = v; state.weekNoteTs[wk] = Date.now(); }
+      else { delete state.weekNotes[wk]; state.weekNoteTs[wk] = Date.now(); }
+      if(state.weeks[wk]) state.weeks[wk].note = v;
+    }
+  }else if(SYNC_FIELDS[key]){
+    syncCfg[SYNC_FIELDS[key]] = el.value.trim();
+    if(SYNC_FIELDS[key] === "room") syncCfg.room = el.value.trim().toLowerCase().replace(/[^a-z0-9_-]/g, "");
+    saveSyncCfg();
+    return;
+  }
+  persist();
+  scheduleSync();
+});
+
+function markPunish(id, done){
+  const p = state.drawn.find(x => x.id === id);
+  if(!p) return;
+  p.done = done;
+  p.doneTs = done ? Date.now() : null;
+  p.touchTs = Date.now();
+  save();
+  if(done) toast("还清了，这次的账划掉");
+}
+
+function markReward(id, done){
+  const r = state.drawnRewards.find(x => x.id === id);
+  if(!r) return;
+  r.done = done;
+  r.doneTs = done ? Date.now() : null;
+  r.touchTs = Date.now();
+  save();
+  if(done) toast("兑现了，这才像话");
+}
+
+document.getElementById("tabbar").addEventListener("click", e => {
+  const b = e.target.closest("[data-tab]");
+  if(!b) return;
+  tab = b.dataset.tab;
+  window.scrollTo(0, 0);
+  render();
+});
+
+$("#importFile").addEventListener("change", e => {
+  const f = e.target.files && e.target.files[0];
+  if(f) importData(f);
+  e.target.value = "";
+});
+
+/* =========================================================
+   七、启动
+   ========================================================= */
+noticeMilestone();
+persist();
+render();
+
+if(syncReady()){
+  startSyncLoop();
+  setTimeout(() => syncNow(false), 1200);
+}
+document.addEventListener("visibilitychange", () => {
+  if(document.visibilityState === "visible" && syncReady()) syncNow(false);
+});
+
+/* 调试 / 测试用 */
+try{
+  window.__bond = {
+    get state(){ return state; },
+    mergeState: mergeState,
+    normalize: normalize,
+    syncNow: syncNow
+  };
+}catch(e){}
+})();
+</script>
+</body>
+</html>
