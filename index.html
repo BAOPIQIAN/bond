@@ -130,6 +130,9 @@
 
   /* ---------- 列表行 ---------- */
   .row{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line2);font-size:13px}
+  .fixrow{width:100%;background:transparent;border:0;border-bottom:1px solid var(--line2);font:inherit;color:inherit;
+    text-align:left;cursor:pointer;padding:9px 0;transition:opacity .15s}
+  .fixrow:active{opacity:.5}
   .row:last-child{border-bottom:0;padding-bottom:2px}
   .row .dot{width:7px;height:7px;border-radius:50%;flex:none;background:var(--accent);opacity:.55}
   .row.ok .dot{background:var(--sage);opacity:.8}
@@ -247,6 +250,17 @@
   .shieldcard span{font-size:11px;color:var(--ink3);letter-spacing:.02em}
   .shieldcard .btn{width:auto;flex:none;padding:8px 14px;font-size:12.5px}
   .card.hero.reward .flex b{color:var(--sage)}
+  .adjrow{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:12px;font-size:11.5px;color:var(--ink3);letter-spacing:.04em}
+  .adjrow .adjlabel{letter-spacing:.08em}
+  .adjrow b{font-family:var(--serif);font-size:18px;color:var(--ink);min-width:16px;text-align:center}
+  .adj{width:26px;height:26px;border-radius:50%;border:1px solid var(--line);background:#FFFDF9;color:var(--ink2);
+    font-size:15px;line-height:1;display:grid;place-items:center;cursor:pointer;padding:0;transition:.15s}
+  .adj:active{transform:scale(.92)}
+  .adj[disabled]{opacity:.35;cursor:not-allowed}
+  .drawbtns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .drawbtns .btn{margin-top:0}
+  .btn.heavy{background:#8C3B2B;color:#FFF6F0}
+  .drawbtns .btn.big{padding:15px 8px;font-size:15px}
   .btn.reward{background:var(--sage);color:#F7FBF6}
   .btn.reward[disabled]{background:#E4DACA;color:#A89C8B}
   .drawbox.reward .kicker,.drawbox.reward .drawtext{color:var(--sage)}
@@ -376,7 +390,7 @@ const DEFAULT_POOL = [
   "做 30 个深蹲",
   "周末陪逛街两小时，不许喊累"
 ];
-/* 连断 3 天以上，从这里抽 */
+/* 加重池：点「抽加重」时从这里抽 */
 const HEAVY_POOL = [
   "手写一封 800 字检讨书，当面念",
   "承包一个月的洗碗",
@@ -430,6 +444,9 @@ function defaultState(){
     weekNoteTs: {},
     settingsTs: 0,
     listsTs: 0,
+    punishAdjust: 0,
+    rewardAdjust: 0,
+    adjustTs: 0,
     lastCelebrated: null
   };
 }
@@ -503,7 +520,8 @@ function normalize(s){
     lastRewardNotice: Math.max(0, Math.floor(Number(s.lastRewardNotice) || 0)),
     drawn: Array.isArray(s.drawn) ? s.drawn.filter(x => x && x.text).map(x => ({
       id: x.id || uid(), text: String(x.text), ts: Number(x.ts) || Date.now(), done: !!x.done,
-      doneTs: Number(x.doneTs) || null, touchTs: Number(x.touchTs) || 0
+      doneTs: Number(x.doneTs) || null, touchTs: Number(x.touchTs) || 0,
+      kind: x.kind === "heavy" ? "heavy" : "normal"
     })) : [],
     drawnRewards: Array.isArray(s.drawnRewards) ? s.drawnRewards.filter(x => x && x.text).map(x => ({
       id: x.id || uid(), text: String(x.text), ts: Number(x.ts) || Date.now(), done: !!x.done,
@@ -516,6 +534,9 @@ function normalize(s){
     weekNoteTs: (s.weekNoteTs && typeof s.weekNoteTs === "object" && !Array.isArray(s.weekNoteTs)) ? s.weekNoteTs : {},
     settingsTs: Number(s.settingsTs) || 0,
     listsTs: Number(s.listsTs) || 0,
+    punishAdjust: Math.max(-999, Math.min(999, Math.round(Number(s.punishAdjust) || 0))),
+    rewardAdjust: Math.max(-999, Math.min(999, Math.round(Number(s.rewardAdjust) || 0))),
+    adjustTs: Number(s.adjustTs) || 0,
     lastCelebrated: s.lastCelebrated || null
   };
 }
@@ -660,7 +681,7 @@ function activeViolations(){ return allViolations().filter(v => !v.forgiven); }
 function totalViolations(){ return activeViolations().length; }
 function totalPoints(){ return activeViolations().reduce((s, v) => s + (v.weight || 1), 0); }
 function availableDraws(){
-  return Math.max(0, Math.floor(totalPoints() / state.threshold) - state.drawn.length);
+  return Math.max(0, Math.floor(totalPoints() / state.threshold) - state.drawn.length + (Number(state.punishAdjust) || 0));
 }
 function pendingPunish(){ return state.drawn.filter(p => !p.done).length; }
 
@@ -682,14 +703,14 @@ function milestonesEarned(){
   return total;
 }
 function availableRewards(){
-  return Math.max(0, milestonesEarned() - state.drawnRewards.length);
+  return Math.max(0, milestonesEarned() - state.drawnRewards.length + (Number(state.rewardAdjust) || 0));
 }
 function shieldsAvailable(){
   return Math.max(0, milestonesEarned() - state.shieldsUsed);
 }
-/* 里程碑到账时提一句 */
+/* 里程碑到账时提一句（只看里程碑本身，手动加减次数不触发） */
 function noticeMilestone(){
-  const n = availableRewards();
+  const n = Math.max(0, milestonesEarned() - state.drawnRewards.length);
   const prev = Number(state.lastRewardNotice || 0);
   if(n > prev){
     toast(`连续达标 ${streak()} 天：奖励 +${n - prev} 次，免罚卡 +${n - prev} 张`);
@@ -876,6 +897,11 @@ function mergeState(local, remote){
     out.rewards = (Array.isArray(R.rewards) && R.rewards.length) ? R.rewards : L.rewards;
     out.rules = Array.isArray(R.rules) ? R.rules : L.rules;
     out.listsTs = numOf(R.listsTs);
+  }
+  if(numOf(R.adjustTs) > numOf(L.adjustTs)){
+    out.punishAdjust = Math.max(-999, Math.min(999, Math.round(Number(R.punishAdjust) || 0)));
+    out.rewardAdjust = Math.max(-999, Math.min(999, Math.round(Number(R.rewardAdjust) || 0)));
+    out.adjustTs = numOf(R.adjustTs);
   }
   if(R.startDate && (!out.startDate || R.startDate < out.startDate)) out.startDate = R.startDate;
 
@@ -1265,6 +1291,7 @@ function dayDetailHTML(){
   const byKey = {};
   allViolations().filter(v => v.date === d).forEach(v => { byKey[v.key] = v; });
 
+  const editable = d <= todayStr();
   const rows = st.tasks.map(t => {
     const rec = logOf(d, t.id) || {};
     const done = isDone(d, t);
@@ -1273,11 +1300,12 @@ function dayDetailHTML(){
       ? (Number(rec.value || 0) + " / " + t.target + t.unit)
       : (rec.ts && rec.done ? hhmm(new Date(rec.ts)) + " 打卡" : "未打卡");
     const tag = done ? "完成" : (pz ? "请假" : (v && v.weight > 1 ? "×" + v.weight : "未完成"));
-    return `<div class="row ${done ? "ok" : ""}">
-      <span class="dot"></span>
+    const inner = `<span class="dot"></span>
       <span class="grow"><b>${esc(t.emoji)} ${esc(t.name)}</b><span>${val}${v && v.forgiven ? " · 免罚卡抵掉" : ""}</span></span>
-      <span class="tag ${!done && v && v.weight > 1 ? "warn" : ""}">${tag}</span>
-    </div>`;
+      <span class="tag ${!done && v && v.weight > 1 ? "warn" : ""}">${tag}</span>`;
+    if(!editable) return `<div class="row ${done ? "ok" : ""}">${inner}</div>`;
+    return `<button class="row fixrow ${done ? "ok" : ""}" data-act="fix-task" data-date="${d}" data-id="${t.id}"
+      aria-label="修改 ${esc(t.name)}">${inner}</button>`;
   }).join("") || `<p class="hint">这一天还没有任务。</p>`;
 
   const extra = state.manual.filter(m => m.date === d).map(m => {
@@ -1292,6 +1320,7 @@ function dayDetailHTML(){
   <div class="card">
     <h3>${fmtLong(d)}</h3>
     ${pz ? `<div class="banner" style="margin-bottom:12px">这一天请假：<b>「${esc(pz.reason)}」</b></div>` : ""}
+    ${editable && st.tasks.length ? `<p class="hint left" style="margin:0 0 2px;font-size:11px">点任务可以改：打卡类点一下切换，数字类点开改数值。</p>` : ""}
     ${rows}${extra}
     ${d <= todayStr() ? `<button class="btn ghost small" style="margin-top:14px" data-act="manual" data-date="${d}">给这天补记一次违约</button>` : ""}
   </div>`;
@@ -1354,17 +1383,16 @@ function punishBody(){
   const avail = availableDraws();
   const pending = state.drawn.filter(p => !p.done);
   const doneList = state.drawn.filter(p => p.done);
-  const heavy = maxMissStreak() >= 3;
   const need = state.threshold - (pts % state.threshold || 0);
-  const ptsLine = total > 0 && (pts !== total || heavy)
-    ? `<p class="hint" style="margin:8px 0 0;font-size:11px">连击加重后共 <b style="color:var(--accent)">${pts}</b> 份${heavy ? " · 已进加重档" : ""}</p>`
+  const ptsLine = total > 0 && pts !== total
+    ? `<p class="hint" style="margin:8px 0 0;font-size:11px">连击加重后共 <b style="color:var(--accent)">${pts}</b> 份</p>`
     : "";
 
   const item = p => `
     <div class="punish-item ${p.done ? "done" : ""}">
       <button class="tick" data-act="${p.done ? "punish-undo" : "punish-done"}" data-id="${p.id}"
         aria-label="${p.done ? "撤销" : "标记已执行"}">✓</button>
-      <span class="txt">${esc(p.text)}<span class="ts"> · ${
+      <span class="txt">${esc(p.text)}${p.kind === "heavy" ? `<span class="badge" style="margin-left:6px">加重</span>` : ""}<span class="ts"> · ${
         p.done ? (p.doneTs ? fmtShort(ymd(new Date(p.doneTs))) + " 还清" : "已还清") : "待执行"}</span></span>
     </div>`;
 
@@ -1374,9 +1402,15 @@ function punishBody(){
     <div class="lab">累计违约</div>
     ${ptsLine}
     <div class="flex">
-      <span>可抽 <b>${avail}</b> 次</span>
       <span>已抽 <b>${state.drawn.length}</b> 次</span>
       <span>待还 <b>${pending.length}</b> 件</span>
+      <span>免罚卡 <b>${shieldsAvailable()}</b> 张</span>
+    </div>
+    <div class="adjrow">
+      <span class="adjlabel">可抽次数</span>
+      <button class="adj" data-act="adjust-draw" data-kind="punish" data-d="-1" ${avail ? "" : "disabled"} aria-label="减少一次">−</button>
+      <b>${avail}</b>
+      <button class="adj" data-act="adjust-draw" data-kind="punish" data-d="1" aria-label="增加一次">+</button>
     </div>
   </div>
 
@@ -1388,9 +1422,12 @@ function punishBody(){
     <button class="btn ghost small" data-act="use-shield" ${shieldsAvailable() && total ? "" : "disabled"}>用一张</button>
   </div>
 
-  <button class="btn primary big" data-act="draw" ${avail ? "" : "disabled"}>抽 取 惩 罚</button>
+  <div class="drawbtns">
+    <button class="btn primary big" data-act="draw" data-pool="normal" ${avail ? "" : "disabled"}>抽 普 通</button>
+    <button class="btn big heavy" data-act="draw" data-pool="heavy" ${avail && state.heavyPool.length ? "" : "disabled"}>抽 加 重</button>
+  </div>
   <p class="hint">${avail
-    ? (heavy ? "他连断 " + maxMissStreak() + " 天了，这次从加重池里抽。" : "还有 " + avail + " 次机会，躲不掉的。")
+    ? "还有 " + avail + " 次机会，普通池 / 加重池任选，次数共用。"
     : "再欠 " + need + " 份就能抽一次。"}</p>
 
   <div class="sec-h"><h2>待执行</h2></div>
@@ -1402,7 +1439,7 @@ function punishBody(){
   </div>
   <p class="poollabel">普通</p>
   <div class="pool">${state.pool.map(p => `<span>${esc(p)}</span>`).join("")}</div>
-  <p class="poollabel">加重 · 连断 3 天以上</p>
+  <p class="poollabel">加重</p>
   <div class="pool">${state.heavyPool.map(p => `<span>${esc(p)}</span>`).join("")}</div>
 
   ${doneList.length ? `
@@ -1439,9 +1476,14 @@ function rewardBody(){
       ? `连续达标 ${every} 天，就能抽一次`
       : `再坚持 ${next - s} 天，又能抽一次`}</p>
     <div class="flex">
-      <span>可抽 <b>${credits}</b> 次</span>
       <span>已兑现 <b>${doneList.length}</b> 次</span>
       <span>免罚卡 <b>${shieldsAvailable()}</b> 张</span>
+    </div>
+    <div class="adjrow">
+      <span class="adjlabel">可抽次数</span>
+      <button class="adj" data-act="adjust-draw" data-kind="reward" data-d="-1" ${credits ? "" : "disabled"} aria-label="减少一次">−</button>
+      <b>${credits}</b>
+      <button class="adj" data-act="adjust-draw" data-kind="reward" data-d="1" aria-label="增加一次">+</button>
     </div>
   </div>
 
@@ -1654,7 +1696,7 @@ function settingsHTML(){
     <h3>惩罚池</h3>
     <label class="flabel" for="f-pool">普通（一行一个）</label>
     <textarea id="f-pool" data-set="pool">${esc(state.pool.join("\n"))}</textarea>
-    <label class="flabel" for="f-heavy">加重 · 连断 3 天以上从这里抽</label>
+    <label class="flabel" for="f-heavy">加重池（点「抽加重」时用）</label>
     <textarea id="f-heavy" data-set="heavyPool">${esc(state.heavyPool.join("\n"))}</textarea>
   </div>
 
@@ -1719,11 +1761,16 @@ function settingsHTML(){
    五、动作
    ========================================================= */
 function toggleTask(id){
+  toggleTaskOn(todayStr(), id);
+}
+
+/* 改某一天的打卡（回顾里点任务用），会重算违约、顺带刷新那周的结算快照 */
+function toggleTaskOn(date, id){
   const t = state.tasks.find(x => x.id === id);
   if(!t) return;
-  const d = todayStr();
-  state.logs[d] = state.logs[d] || {};
-  const rec = state.logs[d][id] = state.logs[d][id] || {};
+  if(date > todayStr()) return;
+  state.logs[date] = state.logs[date] || {};
+  const rec = state.logs[date][id] = state.logs[date][id] || {};
 
   if(t.type === "number"){
     const cur = Number(rec.value || 0);
@@ -1732,8 +1779,22 @@ function toggleTask(id){
     rec.done = !rec.done;
   }
   rec.ts = Date.now();
-  celebrateIfNeeded();
+  if(date === todayStr()) celebrateIfNeeded();
+  refreshWeekSnapshot(date);
+  const nowDone = isDone(date, t);
   save();
+  toast(date === todayStr()
+    ? (nowDone ? "打上了" : "取消了")
+    : (nowDone ? "改成完成了，违约重算" : "改成没完成了，违约重算"));
+}
+
+/* 那周如果已经结算过，把快照数字跟着改，别让两边对不上 */
+function refreshWeekSnapshot(date){
+  const wk = weekStartOf(date);
+  const snap = state.weeks[wk];
+  if(!snap) return;
+  const r = weekReport(wk);
+  state.weeks[wk] = Object.assign({}, snap, r, { ts: snap.ts || Date.now(), note: snap.note || "", settled: true });
 }
 
 function addAmount(id, amt){
@@ -1798,15 +1859,16 @@ function openOverlay(inner, onClose){
 }
 
 /* ---------- 自定义数值 ---------- */
-function openValueModal(id){
+function openValueModal(id, date){
   const t = state.tasks.find(x => x.id === id);
   if(!t) return;
-  const d = todayStr();
+  const d = date || todayStr();
+  if(d > todayStr()) return;
   const rec = logOf(d, id) || {};
   const cur = Number(rec.value || 0);
   const { ov, close } = openOverlay(`
     <h3>${esc(t.emoji)} ${esc(t.name)}</h3>
-    <p class="desc">目标 ${t.target}${esc(t.unit)}，现在已经记了 ${cur}${esc(t.unit)}。</p>
+    <p class="desc">${fmtShort(d)} · 目标 ${t.target}${esc(t.unit)}，现在已经记了 ${cur}${esc(t.unit)}。</p>
     <label class="flabel">已完成的量（${esc(t.unit) || "数值"}）</label>
     <input type="number" id="v-input" value="${cur}" min="0" step="${t.step || 1}" inputmode="numeric">
     <div class="actions">
@@ -1822,7 +1884,8 @@ function openValueModal(id){
     const r = state.logs[d][id] = state.logs[d][id] || {};
     r.value = v; r.ts = Date.now();
     close();
-    celebrateIfNeeded();
+    if(d === todayStr()) celebrateIfNeeded();
+    refreshWeekSnapshot(d);
     save();
   });
   input.addEventListener("keydown", e => { if(e.key === "Enter") $("#v-ok", ov).click(); });
@@ -1851,6 +1914,7 @@ function openManualModal(date){
     if(d < state.startDate) state.startDate = d;
     close();
     selectedDay = d;
+    refreshWeekSnapshot(d);
     save();
     toast("记下了，欠一次");
   });
@@ -2026,13 +2090,31 @@ function deleteTask(id){
   });
 }
 
-/* ---------- 抽惩罚 ---------- */
-function startDraw(){
-  const avail = availableDraws();
-  if(!avail){ toast("还抽不了，再攒几次违约"); return; }
+/* ---------- 手动加减可抽次数 ---------- */
+function adjustDraw(kind, delta){
+  const step = delta < 0 ? -1 : 1;
+  if(kind === "reward"){
+    if(step < 0 && availableRewards() <= 0){ toast("没有可抽次数了"); return; }
+    state.rewardAdjust = Math.max(-999, Math.min(999, (Number(state.rewardAdjust) || 0) + step));
+  }else{
+    if(step < 0 && availableDraws() <= 0){ toast("没有可抽次数了"); return; }
+    state.punishAdjust = Math.max(-999, Math.min(999, (Number(state.punishAdjust) || 0) + step));
+  }
+  state.adjustTs = Date.now();
+  if(navigator.vibrate) navigator.vibrate(6);
+  save();
+}
 
-  const heavy = maxMissStreak() >= 3 && state.heavyPool.length > 0;
-  const pool = heavy ? state.heavyPool : (state.pool.length ? state.pool : DEFAULT_POOL);
+/* ---------- 抽惩罚：普通池 / 加重池，各抽各的，次数共用 ---------- */
+function startDraw(kind){
+  const avail = availableDraws();
+  if(!avail){ toast("还抽不了，先攒几次违约"); return; }
+
+  const heavy = kind === "heavy";
+  const source = heavy ? state.heavyPool : state.pool;
+  const pool = source.length ? source : (heavy ? state.pool : DEFAULT_POOL);
+  if(!pool.length){ toast(heavy ? "加重池是空的" : "惩罚池是空的"); return; }
+
   let pick = pool[Math.floor(Math.random() * pool.length)];
   const last = state.drawn.length ? state.drawn[state.drawn.length - 1].text : null;
   let guard = 0;
@@ -2040,7 +2122,7 @@ function startDraw(){
     pick = pool[Math.floor(Math.random() * pool.length)];
   }
 
-  state.drawn.push({ id: uid(), text: pick, ts: Date.now(), done: false, doneTs: null });
+  state.drawn.push({ id: uid(), text: pick, ts: Date.now(), done: false, doneTs: null, kind: heavy ? "heavy" : "normal" });
   persist();
   showDrawOverlay(pick, pool, { label: heavy ? "本次惩罚 · 加重" : "本次惩罚", ok: "认 罚" });
   render();
@@ -2229,10 +2311,19 @@ document.getElementById("view").addEventListener("click", e => {
     case "toggle":      toggleTask(id); break;
     case "add":         addAmount(id, Number(el.dataset.amt)); break;
     case "custom":      openValueModal(id); break;
+    case "fix-task": {
+      const t = state.tasks.find(x => x.id === id);
+      if(t){
+        if(t.type === "number") openValueModal(id, el.dataset.date);
+        else toggleTaskOn(el.dataset.date, id);
+      }
+      break;
+    }
     case "day":         selectedDay = el.dataset.date; render(); break;
     case "manual":      openManualModal(el.dataset.date || todayStr()); break;
     case "copy":        copySummary(); break;
-    case "draw":        startDraw(); break;
+    case "draw":        startDraw(el.dataset.pool || "normal"); break;
+    case "adjust-draw": adjustDraw(el.dataset.kind, Number(el.dataset.d)); break;
     case "draw-reward": startRewardDraw(); break;
     case "award-tab":   awardTab = el.dataset.view; render(); break;
     case "use-shield":  useShield(); break;
@@ -2392,7 +2483,11 @@ try{
     get sync(){ return syncCfg; },
     mergeState: mergeState,
     normalize: normalize,
-    syncNow: syncNow
+    syncNow: syncNow,
+    availableDraws: availableDraws,
+    availableRewards: availableRewards,
+    totalViolations: totalViolations,
+    totalPoints: totalPoints
   };
 }catch(e){}
 })();
